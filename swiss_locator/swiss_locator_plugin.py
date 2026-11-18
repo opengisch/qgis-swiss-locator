@@ -33,6 +33,7 @@ from qgis.gui import QgsDockWidget, QgisInterface, QgsMessageBarItem
 from swiss_locator.core.filters.filter_type import FilterType
 from swiss_locator.core.filters.opendata_swiss import WMS_LAYERS_INDEX
 from swiss_locator.core.filters.swiss_locator_filter import SwissLocatorFilter
+from swiss_locator.core.filters.swiss_locator_filter_3d import SwissLocatorFilter3D
 from swiss_locator.core.filters.swiss_locator_filter_feature import (
     SwissLocatorFilterFeature,
 )
@@ -114,6 +115,7 @@ class SwissLocatorPlugin:
             SwissLocatorFilterWMTS,
             SwissLocatorFilterLayer,
             SwissLocatorFilterVectorTiles,
+            SwissLocatorFilter3D,
             SwissLocatorFilterFeature,
         ):
             self.register_filter(_filter(self.iface))

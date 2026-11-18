@@ -6,6 +6,7 @@ API_BASE_URL = "https://api3.geo.admin.ch"
 SEARCH_URL = f"{API_BASE_URL}/rest/services/api/SearchServer"
 MAP_SERVER_URL = f"{API_BASE_URL}/rest/services/api/MapServer"
 PROFILE_URL = f"{API_BASE_URL}/rest/services/profile.json"
+HEIGHT_URL = f"{API_BASE_URL}/rest/services/height"
 
 WMTS_BASE_URL = "https://wmts.geo.admin.ch"
 WMS_BASE_URL = "https://wms.geo.admin.ch"
@@ -18,6 +19,8 @@ BASEL_STADT_STAC_URL = "https://api.geo.bs.ch/stac/v1"
 GEODIENSTE_STAC_URL = "https://geodienste.ch/stac"
 
 VECTOR_TILES_BASE_URL = "https://vectortiles.geo.admin.ch"
+# 3D Tiles and terrain, see https://docs.geo.admin.ch/visualize-data/3d-tiles.html
+TILES_3D_BASE_URL = "https://3d.geo.admin.ch"
 
 OPENDATA_SWISS_URL = "https://opendata.swiss/api/3/action/package_search"
 

@@ -18,6 +18,8 @@ from swiss_locator.core.results import (
     LocationResult,
     FeatureResult,
     VectorTilesLayerResult,
+    TiledSceneLayerResult,
+    Scene3DResult,
     STACResult,
     NoResult,
     result_from_data,
@@ -35,6 +37,8 @@ class TestResultRegistry(unittest.TestCase):
             "LocationResult",
             "FeatureResult",
             "VectorTilesLayerResult",
+            "TiledSceneLayerResult",
+            "Scene3DResult",
             "STACResult",
             "NoResult",
         }
@@ -45,6 +49,8 @@ class TestResultRegistry(unittest.TestCase):
         self.assertIs(RESULT_REGISTRY["LocationResult"], LocationResult)
         self.assertIs(RESULT_REGISTRY["FeatureResult"], FeatureResult)
         self.assertIs(RESULT_REGISTRY["VectorTilesLayerResult"], VectorTilesLayerResult)
+        self.assertIs(RESULT_REGISTRY["TiledSceneLayerResult"], TiledSceneLayerResult)
+        self.assertIs(RESULT_REGISTRY["Scene3DResult"], Scene3DResult)
         self.assertIs(RESULT_REGISTRY["STACResult"], STACResult)
         self.assertIs(RESULT_REGISTRY["NoResult"], NoResult)
 
@@ -192,6 +198,27 @@ class TestVectorTilesLayerResultRoundTrip(unittest.TestCase):
         restored = result_from_data(original.as_definition())
         self.assertIsNone(restored.url)
         self.assertIsNone(restored.style)
+
+
+class TestTiledSceneLayerResultRoundTrip(unittest.TestCase):
+    def test_round_trip(self):
+        original = TiledSceneLayerResult(
+            layer="ch.swisstopo.swissbuildings3d.3d",
+            title="Buildings",
+            url="https://3d.geo.admin.ch/ch.swisstopo.swissbuildings3d.3d/v1/tileset.json",
+        )
+        restored = result_from_data(original.as_definition())
+
+        self.assertIsInstance(restored, TiledSceneLayerResult)
+        self.assertEqual(restored.layer, original.layer)
+        self.assertEqual(restored.title, original.title)
+        self.assertEqual(restored.url, original.url)
+
+
+class TestScene3DResultRoundTrip(unittest.TestCase):
+    def test_round_trip(self):
+        restored = result_from_data(Scene3DResult().as_definition())
+        self.assertIsInstance(restored, Scene3DResult)
 
 
 class TestSTACResultRoundTrip(unittest.TestCase):

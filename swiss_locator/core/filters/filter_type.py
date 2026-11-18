@@ -8,3 +8,4 @@ class FilterType(Enum):
     WMTS = "wmts"
     VectorTiles = "vectortiles"
     STAC = "stac"
+    Scene3D = "scene3d"

@@ -7,9 +7,21 @@ running X server (or xvfb) and network access.
 """
 
 import json
+import time
+from unittest.mock import MagicMock
 
+from qgis.PyQt import sip
+from qgis.PyQt.QtCore import QCoreApplication
 from qgis.PyQt.QtTest import QSignalSpy
+from qgis.PyQt.QtXml import QDomDocument
 from qgis.core import (
+    Qgis,
+    QgsCoordinateReferenceSystem,
+    QgsLayout,
+    QgsLocatorResult,
+    QgsPointXY,
+    QgsProject,
+    QgsReadWriteContext,
     QgsCoordinateTransformContext,
     QgsGeocoderContext,
     QgsLocator,
@@ -18,7 +30,14 @@ from qgis.core import (
 from qgis.testing import start_app, unittest
 from qgis.testing.mocked import get_iface
 
+from swiss_locator.core.constants import TILES_3D_BASE_URL
 from swiss_locator.core.filters.opendata_swiss import WMS_LAYERS_INDEX
+from swiss_locator.core.filters.swiss_locator_filter_3d import (
+    CAMERA_MAX_DISTANCE,
+    SwissLocatorFilter3D,
+    has_3d,
+)
+from swiss_locator.core.results import Scene3DResult, TiledSceneLayerResult
 from swiss_locator.core.geocoder.swiss_geocoder import SwissGeocoder
 from swiss_locator.core.filters.swiss_locator_filter_layer import (
     SwissLocatorFilterLayer,
@@ -286,6 +305,187 @@ class TestLocatorFilterVectorTiles(unittest.TestCase):
             data = json.loads(r["userData"])
             self.assertTrue(data.get("url"), f"Missing url in {data}")
             self.assertTrue(data.get("style"), f"Missing style in {data}")
+
+
+# ---------------------------------------------------------------------------
+# 3D filter
+# ---------------------------------------------------------------------------
+
+
+class TestLocatorFilter3D(unittest.TestCase):
+    """Integration tests for the 3D filter: its searches are local, its layers
+    and its 3D view load from 3d.geo.admin.ch."""
+
+    BUILDINGS_URL = (
+        f"{TILES_3D_BASE_URL}/ch.swisstopo.swissbuildings3d.3d/v1/tileset.json"
+    )
+
+    def setUp(self):
+        QgsProject.instance().clear()
+
+    def tearDown(self):
+        QgsProject.instance().clear()
+
+    def _search(self, text, timeout=5000):
+        return _run_filter(SwissLocatorFilter3D(get_iface()), text, timeout)
+
+    @staticmethod
+    def _titles(results, result_type):
+        return [
+            r["displayString"] for r in results if _user_data_type(r) == result_type
+        ]
+
+    @staticmethod
+    def _trigger(locator_filter, swiss_result):
+        result = QgsLocatorResult()
+        result.filter = locator_filter
+        result.userData = swiss_result.as_definition()
+        locator_filter.triggerResult(result)
+
+    def test_empty_search_returns_all(self):
+        results = self._search("")
+        # Vegetation is drawn from QGIS 4.2
+        layers = 3 if Qgis.QGIS_VERSION_INT >= 40200 else 2
+        self.assertEqual(len(self._titles(results, "TiledSceneLayerResult")), layers)
+        self.assertEqual(len(self._titles(results, "Scene3DResult")), int(has_3d()))
+
+    def test_search_buildings(self):
+        results = self._search("buildings")
+        self.assertEqual(
+            self._titles(results, "TiledSceneLayerResult"),
+            ["Buildings (swissBUILDINGS3D)"],
+        )
+        self.assertEqual(self._titles(results, "Scene3DResult"), [])
+
+    def test_search_terrain(self):
+        results = self._search("terrain")
+        self.assertEqual(self._titles(results, "TiledSceneLayerResult"), [])
+        self.assertEqual(len(self._titles(results, "Scene3DResult")), int(has_3d()))
+
+    def test_search_trees(self):
+        results = self._search("trees")
+        self.assertEqual(
+            self._titles(results, "TiledSceneLayerResult"),
+            ["Vegetation"] if Qgis.QGIS_VERSION_INT >= 40200 else [],
+        )
+
+    def test_add_layer(self):
+        locator_filter = SwissLocatorFilter3D(get_iface())
+        self._trigger(
+            locator_filter,
+            TiledSceneLayerResult(
+                "ch.swisstopo.swissbuildings3d.3d", "Buildings", self.BUILDINGS_URL
+            ),
+        )
+        layers = list(QgsProject.instance().mapLayers().values())
+        self.assertEqual(len(layers), 1)
+        self.assertEqual(layers[0].source(), f"url={self.BUILDINGS_URL}")
+        self.assertEqual(layers[0].providerType(), "cesiumtiles")
+        self.assertEqual(layers[0].renderer3D() is not None, has_3d())
+
+    def _3d_view(self):
+        """A filter whose interface opens mocked 3D views, with real settings
+        made in C++, as QGIS makes them: Python only wraps them while it uses
+        them. Those of a 3D layout item read from XML, deleted with the item
+        at the end of the test, with the terrain and the request of the height
+        they own."""
+        from qgis._3d import Qgs3DMapSettings, QgsLayoutItem3DMap
+
+        layout = QgsLayout(QgsProject.instance())
+        self.addCleanup(lambda: sip.isdeleted(layout) or sip.delete(layout))
+        written = QgsLayoutItem3DMap(layout)
+        settings = Qgs3DMapSettings()
+        settings.setCrs(QgsCoordinateReferenceSystem("EPSG:2056"))
+        written.setMapSettings(settings)
+        doc = QDomDocument()
+        element = doc.createElement("layout")
+        written.writeXml(element, doc, QgsReadWriteContext())
+        item = QgsLayoutItem3DMap(layout)
+        item.readXml(element.firstChildElement(), doc, QgsReadWriteContext())
+        self.addCleanup(lambda: sip.isdeleted(item) or sip.delete(item))
+
+        canvas_3d = MagicMock()
+        canvas_3d.mapSettings.side_effect = item.mapSettings
+        iface = get_iface()
+        iface.createNewMapCanvas3D.return_value = canvas_3d
+        iface.mapCanvases3D.return_value = [canvas_3d]
+        return SwissLocatorFilter3D(iface), iface, canvas_3d, item
+
+    @staticmethod
+    def _wait_for_camera(camera, calls=1):
+        deadline = time.time() + 30
+        while camera.setLookingAtMapPoint.call_count < calls and time.time() < deadline:
+            QCoreApplication.processEvents()
+            time.sleep(0.05)
+
+    @unittest.skipUnless(has_3d(), "QGIS built without 3D")
+    def test_open_3d_view(self):
+        from qgis._3d import QgsQuantizedMeshTerrainSettings
+
+        locator_filter, iface, canvas_3d, item = self._3d_view()
+        self._trigger(locator_filter, Scene3DResult())
+
+        project = QgsProject.instance()
+        self.assertEqual(project.crs().authid(), "EPSG:2056")
+        group = project.layerTreeRoot().children()[0]
+        self.assertEqual(group.name(), "Swiss 3D")
+        self.assertEqual(
+            [node.layer().source() for node in group.findLayers()],
+            [f"url={tileset.url}" for tileset in locator_filter.tilesets()],
+        )
+        for node in group.findLayers():
+            self.assertIsNotNone(node.layer().renderer3D())
+        iface.createNewMapCanvas3D.assert_called_once_with("Swiss 3D view")
+
+        settings = item.mapSettings()
+        self.assertTrue(settings.extent().contains(QgsPointXY(2600000, 1200000)))
+        terrain_settings = settings.terrainSettings()
+        self.assertIsInstance(terrain_settings, QgsQuantizedMeshTerrainSettings)
+        terrain = terrain_settings.layer()
+        self.assertTrue(terrain.isValid())
+        # Its extent is the world: it would be the full extent of the project
+        self.assertNotIn(terrain.id(), project.mapLayers())
+
+        # The camera looks at the ground, once its height is known
+        camera = canvas_3d.cameraController.return_value
+        self._wait_for_camera(camera)
+        point, distance, pitch, yaw = camera.setLookingAtMapPoint.call_args.args
+        # The centre of Switzerland, in the Emmental
+        self.assertAlmostEqual(point.x(), 2659500, delta=1)
+        self.assertAlmostEqual(point.y(), 1185500, delta=1)
+        self.assertGreater(point.z(), 500)
+        # Not from the distance of all of Switzerland: QGIS would never be
+        # done loading
+        self.assertEqual(distance, CAMERA_MAX_DISTANCE)
+
+    @unittest.skipUnless(has_3d(), "QGIS built without 3D")
+    def test_open_3d_view_again(self):
+        locator_filter, iface, canvas_3d, item = self._3d_view()
+        self._trigger(locator_filter, Scene3DResult())
+        self._trigger(locator_filter, Scene3DResult())
+
+        # The layers of the project are reused
+        project = QgsProject.instance()
+        self.assertEqual(len(project.mapLayers()), len(locator_filter.tilesets()))
+        self.assertEqual(len(project.layerTreeRoot().children()), 1)
+        camera = canvas_3d.cameraController.return_value
+        self._wait_for_camera(camera, calls=2)
+        self.assertEqual(camera.setLookingAtMapPoint.call_count, 2)
+
+    @unittest.skipUnless(has_3d(), "QGIS built without 3D")
+    def test_3d_view_closed_before_the_height_arrives(self):
+        locator_filter, iface, canvas_3d, item = self._3d_view()
+        self._trigger(locator_filter, Scene3DResult())
+
+        # Closed: its settings, deleted with the item, own the request of the
+        # height
+        sip.delete(item)
+        iface.mapCanvases3D.return_value = []
+        deadline = time.time() + 3
+        while time.time() < deadline:
+            QCoreApplication.processEvents()
+            time.sleep(0.05)
+        canvas_3d.cameraController.assert_not_called()
 
 
 # ---------------------------------------------------------------------------

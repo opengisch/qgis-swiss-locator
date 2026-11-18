@@ -100,6 +100,13 @@ class Settings:
                         f"{FilterType.VectorTiles.value}_limit", settings_node, 8
                     ),
                 },
+                FilterType.Scene3D.value: {
+                    "priority": QgsSettingsEntryEnumFlag(
+                        f"{FilterType.Scene3D.value}_priority",
+                        settings_node,
+                        QgsLocatorFilter.Priority.Medium,
+                    ),
+                },
                 FilterType.Feature.value: {
                     "priority": QgsSettingsEntryEnumFlag(
                         f"{FilterType.Feature.value}_priority",

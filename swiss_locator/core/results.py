@@ -200,6 +200,45 @@ class VectorTilesLayerResult(ResultBase):
         return json.dumps(definition)
 
 
+class TiledSceneLayerResult(ResultBase):
+    """A 3D Tiles layer of geo.admin.ch"""
+
+    result_type = "TiledSceneLayerResult"
+
+    def __init__(self, layer: str, title: str, url: str):
+        self.layer = layer
+        self.title = title
+        self.url = url
+
+    @staticmethod
+    def from_dict(dict_data: dict):
+        return TiledSceneLayerResult(
+            dict_data["layer"], dict_data["title"], dict_data["url"]
+        )
+
+    def as_definition(self):
+        definition = {
+            "type": self.result_type,
+            "layer": self.layer,
+            "title": self.title,
+            "url": self.url,
+        }
+        return json.dumps(definition)
+
+
+class Scene3DResult(ResultBase):
+    """A 3D map view on the terrain of geo.admin.ch, with its 3D Tiles layers"""
+
+    result_type = "Scene3DResult"
+
+    @staticmethod
+    def from_dict(dict_data: dict):
+        return Scene3DResult()
+
+    def as_definition(self):
+        return json.dumps({"type": self.result_type})
+
+
 class STACResult(ResultBase):
     result_type = "STACResult"
 
