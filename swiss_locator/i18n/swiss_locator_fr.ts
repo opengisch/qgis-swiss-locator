@@ -200,14 +200,6 @@
     </message>
 </context>
 <context>
-    <name>DownloadFilesTask</name>
-    <message>
-        <location filename="../swissgeodownloader/api/api_caller_task.py"/>
-        <source>files downloaded</source>
-        <translation>fichiers téléchargés</translation>
-    </message>
-</context>
-<context>
     <name>FileListTable</name>
     <message>
         <location filename="../swissgeodownloader/ui/file_list_table.py"/>
@@ -383,6 +375,11 @@
         <translation>Swiss Locator : Filtrer les fichiers à télécharger</translation>
     </message>
     <message>
+        <location filename="../swissgeodownloader/api/file_downloads.py"/>
+        <source>Start download of {}</source>
+        <translation>Lancer le téléchargement de {}</translation>
+    </message>
+    <message>
         <location filename="../swissgeodownloader/api/geocat.py"/>
         <source>Error when trying to retrieve metadata - No dataset ID found</source>
         <translation>Erreur lors de la consultation des métadonnées - Aucun ID d'enregistrement trouvé</translation>
@@ -403,19 +400,14 @@
         <translation>Erreur {}</translation>
     </message>
     <message>
-        <location filename="../swissgeodownloader/api/network_request.py"/>
-        <source>Start download of {}</source>
-        <translation>Lancer le téléchargement de {}</translation>
+        <location filename="../swissgeodownloader/ui/download_progress.py"/>
+        <source>Cancel</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../swissgeodownloader/api/network_request.py"/>
-        <source>Download of {} was canceled</source>
-        <translation>Le téléchargement de {} a été annulé</translation>
-    </message>
-    <message>
-        <location filename="../swissgeodownloader/api/network_request.py"/>
-        <source>Error when downloading {}</source>
-        <translation>Erreur lors du téléchargement de {}</translation>
+        <location filename="../swissgeodownloader/ui/download_progress.py"/>
+        <source>File {} of {}</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <location filename="../swissgeodownloader/ui/qgis_utilities.py"/>
@@ -563,6 +555,11 @@ Plus d'informations :
         <location filename="../swissgeodownloader/ui/sgd_dockwidget.py"/>
         <source>{} file(s) successfully downloaded</source>
         <translation>{} fichier(s) téléchargés avec succès</translation>
+    </message>
+    <message>
+        <location filename="../swissgeodownloader/ui/sgd_dockwidget.py"/>
+        <source>{} file(s) could not be downloaded: {}</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <location filename="../swissgeodownloader/ui/sgd_dockwidget.py"/>
@@ -751,6 +748,16 @@ Plus d'informations :
     </message>
     <message>
         <location filename="../core/filters/swiss_locator_filter_stac.py"/>
+        <source>Download the {} files in the map extent</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../core/filters/swiss_locator_filter_stac.py"/>
+        <source>{} m</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../core/filters/swiss_locator_filter_stac.py"/>
         <source>Choose download location</source>
         <translation>Choisir l'emplacement du téléchargement</translation>
     </message>
@@ -761,8 +768,38 @@ Plus d'informations :
     </message>
     <message>
         <location filename="../core/filters/swiss_locator_filter_stac.py"/>
-        <source>download {}</source>
-        <translation>télécharger {}</translation>
+        <source>Downloaded {} files to {}</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../core/filters/swiss_locator_filter_stac.py"/>
+        <source>Unable to add layer to QGIS: {}</source>
+        <translation>Impossible d'ajouter des fichiers à la carte: {}</translation>
+    </message>
+    <message>
+        <location filename="../core/filters/swiss_locator_filter_stac.py"/>
+        <source>Looking for the {} files of {} in the map extent</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../core/filters/swiss_locator_filter_stac.py"/>
+        <source>No {} files of {} in the map extent</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../core/filters/swiss_locator_filter_stac.py"/>
+        <source>Download {} {} files of {}?</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../core/filters/swiss_locator_filter_stac.py"/>
+        <source>About {}.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../core/filters/swiss_locator_filter_stac.py"/>
+        <source>Choose download location for {} files</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <location filename="../core/filters/swiss_locator_filter_stac.py"/>
@@ -773,11 +810,6 @@ Plus d'informations :
         <location filename="../core/filters/swiss_locator_filter_stac.py"/>
         <source>Download completed: {}</source>
         <translation>Téléchargement terminé : {}</translation>
-    </message>
-    <message>
-        <location filename="../core/filters/swiss_locator_filter_stac.py"/>
-        <source>Unable to add layer to QGIS: {}</source>
-        <translation>Impossible d'ajouter des fichiers à la carte: {}</translation>
     </message>
 </context>
 <context>
