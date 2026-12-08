@@ -135,6 +135,9 @@ class SgdAsset(QgsStacAsset):
         self.timestamp = None
         self.timestampStr = ""
         self.coordsys = None
+        # Where it comes from, which styles its layers
+        self.catalogId = ""
+        self.collectionId = ""
 
         self.isMostCurrent = False
 
@@ -288,5 +291,7 @@ class SgdAsset(QgsStacAsset):
         copy.timestamp = self.timestamp
         copy.timestampStr = self.timestampStr
         copy.coordsys = self.coordsys
+        copy.catalogId = self.catalogId
+        copy.collectionId = self.collectionId
         copy.isMostCurrent = self.isMostCurrent
         return copy

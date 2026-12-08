@@ -51,6 +51,7 @@ from swiss_locator.core.language import get_language
 from swiss_locator.core.settings import PLUGIN_NAME, Settings
 from swiss_locator.gui.config_dialog import ConfigDialog
 from swiss_locator.gui.welcome_dialog import WelcomeDialog, turn_on_default_catalogs
+from swiss_locator.styles.fonts import register_fonts
 from swiss_locator.map_geo_admin.layers import SEARCHABLE_LAYERS
 from swiss_locator.processing.provider import SwissLocatorProcessingProvider
 from swiss_locator.swissgeodownloader.api.catalogs import STAC_CATALOGS
@@ -101,6 +102,8 @@ class SwissLocatorPlugin:
 
     def initGui(self):
         self.initProcessing()
+        # Cadastra, for the styles of the files downloaded
+        register_fonts()
 
         # Update the data published by the plugin on GitHub Pages, in the background
         for remote_data_file in (SEARCHABLE_LAYERS, WMS_LAYERS_INDEX):

@@ -214,6 +214,7 @@ class STACResult(ResultBase):
         path: str = "",
         coordsys: str = "",
         formats: list[list[str]] | None = None,
+        catalog_id: str = "",
     ):
         self.collection_id = collection_id
         self.collection_name = collection_name
@@ -230,6 +231,7 @@ class STACResult(ResultBase):
         #  resolution and a variant, whose files in the map extent can be
         #  downloaded at once
         self.formats = formats or []
+        self.catalog_id = catalog_id
 
     def as_definition(self):
         definition = {
@@ -243,6 +245,7 @@ class STACResult(ResultBase):
             "path": self.path,
             "coordsys": self.coordsys,
             "formats": self.formats,
+            "catalog_id": self.catalog_id,
         }
         return json.dumps(definition)
 
@@ -258,7 +261,18 @@ class STACResult(ResultBase):
             dict_data["path"],
             dict_data.get("coordsys", ""),
             dict_data.get("formats", []),
+            dict_data.get("catalog_id", ""),
         )
+
+    # For Swiss Geo Downloader compatibility: where it comes from, which
+    #  styles its layers
+    @property
+    def catalogId(self):
+        return self.catalog_id
+
+    @property
+    def collectionId(self):
+        return self.collection_id
 
     @property
     def is_downloadable(self):

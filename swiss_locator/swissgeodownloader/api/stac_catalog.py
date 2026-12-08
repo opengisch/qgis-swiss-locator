@@ -216,6 +216,8 @@ class ApiStacCatalog:
                 # Create file object
                 file = SgdAsset(assetId, self._assetWithMediaType(assetId, asset))
                 file.id = self.fileName(collectionId, item.id(), assetId, file.href)
+                file.catalogId = self.CATALOG_ID
+                file.collectionId = collectionId
                 file.properties = additionalAssetProperties.get(assetId, {})
 
                 try:

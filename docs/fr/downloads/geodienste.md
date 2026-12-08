@@ -38,3 +38,10 @@ Choisissez le format sous **Type de données** :
 La mensuration officielle d'un grand canton pèse des centaines de mégaoctets,
 plus d'un gigaoctet en INTERLIS : pour une commune, prenez son fichier de
 transfert.
+
+Deux jeux de données sont dessinés comme sur les plans quand ils sont ajoutés
+en GeoPackage : les points fixes (PFP2, PFA2) avec les symboles de la
+mensuration officielle en Cadastra, sa police, que le plugin apporte, et leur
+numéro à grande échelle ; les cartes de dangers en rouge, bleu, jaune et
+hachuré jaune-blanc, du plus au moins exposé. Les autres jeux de données
+gardent le style que QGIS leur donne.

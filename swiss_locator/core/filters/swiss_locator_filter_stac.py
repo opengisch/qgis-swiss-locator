@@ -434,6 +434,7 @@ class SwissLocatorFilterSTAC(SwissLocatorFilter):
                         self.catalog.mediaType(asset_id, asset.get("type")),
                         asset.get("href"),
                         coordsys=str(asset.get("proj:epsg") or item_epsg or ""),
+                        catalog_id=self.catalog.CATALOG_ID,
                     )
                     results.append(asset_result)
                     if asset_result.is_streamable:
