@@ -21,9 +21,9 @@
 
 import json
 
-from qgis.PyQt.QtCore import QByteArray, QEventLoop, QUrl, QUrlQuery
+from qgis.PyQt.QtCore import QByteArray, QUrl, QUrlQuery
 from qgis.PyQt.QtNetwork import QNetworkReply, QNetworkRequest
-from qgis.core import Qgis, QgsTask, QgsBlockingNetworkRequest, QgsFileDownloader
+from qgis.core import QgsTask, QgsBlockingNetworkRequest
 
 from swiss_locator.swissgeodownloader.utils.utilities import translate, log
 
@@ -95,51 +95,6 @@ def fetch(
         return r
     else:
         raise Exception(f"Method {method} not supported")
-
-
-def fetchFile(
-    task: QgsTask,
-    url: QUrl | str,
-    filename: str,
-    filePath: str,
-    part: float,
-    params: dict | None = None,
-):
-    # Prepare url
-    callUrl = QUrl(url)
-    if params:
-        queryParams = QUrlQuery()
-        for key, value in params.items():
-            queryParams.addQueryItem(key, str(value))
-        callUrl.setQuery(queryParams)
-
-    log(translate("SGD", "Start download of {}").format(callUrl.toString()))
-    fileFetcher = QgsFileDownloader(callUrl, filePath)
-    errors = []
-
-    def onProgress(bytesReceived, bytesTotal):
-        if task.isCanceled():
-            task.exception = translate("SGD", "Download of {} was canceled").format(
-                filename
-            )
-            fileFetcher.cancelDownload()
-        else:
-            partProgress = 0
-            if bytesTotal > 0:
-                partProgress = (part / 100) * (bytesReceived / bytesTotal)
-            task.setProgress(task.progress() + partProgress)
-
-    # Run file download in separate event loop
-    eventLoop = QEventLoop()
-    fileFetcher.downloadError.connect(errors.extend)
-    # Exited once completed, canceled or failed, e.g. a file that needs a login
-    fileFetcher.downloadExited.connect(eventLoop.quit)
-    fileFetcher.downloadProgress.connect(onProgress)
-    eventLoop.exec(QEventLoop.ProcessEventsFlag.ExcludeUserInputEvents)
-    if errors and not task.isCanceled():
-        log("\n".join(errors), Qgis.MessageLevel.Critical)
-        task.exception = translate("SGD", "Error when downloading {}").format(filename)
-        raise Exception(task.exception)
 
 
 def createUrl(baseUrl: QUrl | str, urlParams: dict | None) -> QUrl:

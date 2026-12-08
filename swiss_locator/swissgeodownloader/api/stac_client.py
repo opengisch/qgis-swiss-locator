@@ -19,8 +19,6 @@
  ***************************************************************************/
 """
 
-import os
-
 from qgis.PyQt.QtCore import QEventLoop, QTimer, QUrl
 from qgis.core import (
     QgsTask,
@@ -34,12 +32,7 @@ from qgis.core import (
     QgsStacItemCollection,
 )
 
-from swiss_locator.swissgeodownloader.api.network_request import (
-    fetch,
-    createUrl,
-    fetchFile,
-)
-from swiss_locator.swissgeodownloader.api.response_objects import SgdAsset
+from swiss_locator.swissgeodownloader.api.network_request import fetch, createUrl
 
 
 class STACClient:
@@ -227,16 +220,3 @@ class STACClient:
             item.setAssets(assets)
             parsedItems.append(item)
         return parsedItems
-
-    @staticmethod
-    def downloadFiles(task: QgsTask, fileList: list[SgdAsset], outputDir: str) -> bool:
-        task.setProgress(0)
-        partProgress = 100 / len(fileList)
-
-        for file in fileList:
-            savePath = os.path.join(outputDir, file.id)
-            fetchFile(task, file.href, file.id, savePath, partProgress)
-            if task.isCanceled():
-                raise Exception("User canceled")
-            task.setProgress(task.progress() + partProgress)
-        return True

@@ -36,6 +36,10 @@ a point cloud, such as swissSURFACE3D up to 2023: the point cloud is extracted
 next to the archive and added to the map. QGIS indexes it before drawing it,
 which takes a moment.
 
+The download shows its progress in the message bar above the map: the file,
+how many out of all, how much of the file, and a button to cancel it. QGIS
+stays usable meanwhile.
+
 Files that QGIS can read over the network, such as Cloud Optimized GeoTIFF and
 Cloud Optimized Point Cloud (COPC), are listed twice: the second entry, marked
 *streamed*, adds the file to the map without downloading it.

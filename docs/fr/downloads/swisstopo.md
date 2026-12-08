@@ -39,6 +39,10 @@ swissSURFACE3D jusqu'en 2023 : le nuage de points est extrait à côté de
 l'archive et ajouté à la carte. QGIS l'indexe avant de l'afficher, ce qui prend
 un moment.
 
+Le téléchargement affiche sa progression dans la barre de messages au-dessus
+de la carte : le fichier, combien sur le total, combien du fichier, et un
+bouton pour l'annuler. QGIS reste utilisable pendant ce temps.
+
 Les fichiers que QGIS peut lire par le réseau, comme les Cloud Optimized
 GeoTIFF et les Cloud Optimized Point Cloud (COPC), sont listés deux fois : la
 seconde entrée, marquée *streamed*, ajoute le fichier à la carte sans le

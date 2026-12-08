@@ -42,9 +42,9 @@ from swiss_locator.swissgeodownloader.api.api_caller_task import (
     GetCollectionsTask,
     AnalyseCollectionTask,
     GetFileListTask,
-    DownloadFilesTask,
 )
 from swiss_locator.swissgeodownloader.api.catalogs import createCatalogs
+from swiss_locator.swissgeodownloader.api.file_downloads import FileDownloads
 from swiss_locator.swissgeodownloader.api.response_objects import (
     ALL_VALUE,
     CURRENT_VALUE,
@@ -57,6 +57,7 @@ from swiss_locator.swissgeodownloader.ui.bbox_select_tool import BboxSelectTool
 from swiss_locator.swissgeodownloader.ui.collection_list_table import (
     CollectionListTable,
 )
+from swiss_locator.swissgeodownloader.ui.download_progress import DownloadProgress
 from swiss_locator.swissgeodownloader.ui.file_list_table import FileListTable
 from swiss_locator.swissgeodownloader.ui.qgis_utilities import (
     RECOMMENDED_CRS,
@@ -866,34 +867,33 @@ class SwissGeoDownloaderDockWidget(QgsDockWidget, FORM_CLASS):
         return folder
 
     def startDownload(self):
-        # Create separate task for request to not block ui
-        caller = DownloadFilesTask(
-            self.currentApi(),
-            self.msgBar,
-            self.tr("download files"),
-            fileList=self.filesListDownload,
-            outputDir=self.outputPath,
-        )
-        # Listen for finished api call
-        caller.taskCompleted.connect(lambda: self.onDownloadFinished(caller.output))
-        caller.taskTerminated.connect(lambda: self.onDownloadFinished(False))
-        # Add task to task manager
-        QgsApplication.taskManager().addTask(caller)
+        # In the main thread, without blocking it, the progress in the
+        #  message bar
+        downloads = FileDownloads(self.filesListDownload, self.outputPath, self)
+        downloads.finished.connect(self.onDownloadFinished)
+        DownloadProgress(downloads, self.msgBar, self.tr("download files"))
+        downloads.start()
 
-    def onDownloadFinished(self, success):
-        if success:
+    def onDownloadFinished(self, downloaded: list, failed: list, canceled: bool):
+        if downloaded and not failed and not canceled:
             # Confirm successful download
             self.guiFileListStatus.setText(self.tr("Files successfully downloaded!"))
             self.guiFileListStatus.setStyleSheet(self.LABEL_SUCCESS_STYLE)
             self.msgBar.pushMessage(
                 f"{MESSAGE_CATEGORY}: "
-                + self.tr("{} file(s) successfully downloaded").format(
-                    len(self.filesListDownload)
-                ),
+                + self.tr("{} file(s) successfully downloaded").format(len(downloaded)),
                 Qgis.MessageLevel.Success,
             )
+        elif failed:
+            self.msgBar.pushMessage(
+                f"{MESSAGE_CATEGORY}: "
+                + self.tr("{} file(s) could not be downloaded: {}").format(
+                    len(failed), ", ".join(failed)
+                ),
+                Qgis.MessageLevel.Warning,
+            )
 
-        filesToAdd = self.filesListDownload + self.filesListStreamed
+        filesToAdd = downloaded + self.filesListStreamed
         createQgisLayersInTask(filesToAdd, self.onCreateQgisLayersFinished)
 
     def onCreateQgisLayersFinished(
