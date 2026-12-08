@@ -1,0 +1,57 @@
+# The fixed points of category 2 (LFP2, HFP2) of geodienste.ch, as the plans
+# of the cadastral survey draw them: the symbols of CadastraSymbol, 20 pt at
+# 1:1000, each over its white mask, which keeps it readable over a map. Weisung «Plan für das Grundbuch», Tabelle 2, and the symbols
+# Symbol_A_LFP_1_und_2_begehbar, Symbol_B_LFP_1_und_2_nichtbegehbar and
+# Symbol_C_HFP_1_und_2 of Cadastra_Symbol_SVG_2024.zip, as open-dmav draws them.
+#
+# Model KGKCGC_FPDS2_V1_1, flattened by geodienste.ch into one table.
+
+catalog: geodienste
+collection: fixpunkte
+
+translations:
+  fr:
+    tables: {fixpunkt: points_fixes}
+    fields: {art: genre, begehbarkeit: accessibilite, nummer: numero}
+    values: {LFP2: PFP2, HFP2: PFA2, begehbar: accessible, nicht_begehbar: inaccessible}
+  it:
+    tables: {fixpunkt: punti_fissi}
+    fields: {art: genere, begehbarkeit: accessibilità, nummer: numero}
+    values: {LFP2: PFP2, HFP2: PFA2, begehbar: accessibile, nicht_begehbar: inaccessibile}
+
+layers:
+  fixpunkt:
+    # The size of the plan at 1:1000, kept zoomed out, the glyphs being small,
+    # and grown with the map zoomed in, up to its size at 1:500
+    reference_scale: 1000
+    smallest_at: 1000
+    largest_at: 500
+    rules:
+      - title: {de: "LFP2, begehbar", fr: "PFP2, accessible", it: "PFP2, accessibile", en: "LFP2, accessible"}
+        where: {art: LFP2, begehbarkeit: begehbar}
+        symbol:
+          type: marker
+          layers:
+            - {kind: font_marker, font: CadastraSymbol, style: Mask, character: "A", size: 20, size_unit: point, color: "#ffffff"}
+            - {kind: font_marker, font: CadastraSymbol, style: Regular, character: "A", size: 20, size_unit: point, color: "#000000"}
+      - title: {de: "LFP2, nicht begehbar", fr: "PFP2, inaccessible", it: "PFP2, inaccessibile", en: "LFP2, not accessible"}
+        where: {art: LFP2, begehbarkeit: nicht_begehbar}
+        symbol:
+          type: marker
+          layers:
+            - {kind: font_marker, font: CadastraSymbol, style: Mask, character: "B", size: 20, size_unit: point, color: "#ffffff"}
+            - {kind: font_marker, font: CadastraSymbol, style: Regular, character: "B", size: 20, size_unit: point, color: "#000000"}
+      - title: {de: HFP2, fr: PFA2, it: PFA2, en: HFP2}
+        where: {art: HFP2}
+        symbol:
+          type: marker
+          layers:
+            - {kind: font_marker, font: CadastraSymbol, style: Mask, character: "C", size: 20, size_unit: point, color: "#ffffff"}
+            - {kind: font_marker, font: CadastraSymbol, style: Regular, character: "C", size: 20, size_unit: point, color: "#000000"}
+    # Their number, zoomed in
+    labels:
+      field: nummer
+      font: Cadastra
+      size: 8
+      buffer: 0.8
+      visible_from: 2500

@@ -25,11 +25,13 @@ import shutil
 import zipfile
 from typing import NamedTuple
 
+from qgis.PyQt.QtCore import QCoreApplication
 from qgis.core import (
     Qgis,
     QgsApplication,
     QgsCoordinateReferenceSystem,
     QgsCoordinateTransformContext,
+    QgsMapLayer,
     QgsPointCloudLayer,
     QgsProject,
     QgsProviderRegistry,
@@ -45,6 +47,7 @@ except ImportError:
     # QGIS built without 3D
     QgsPointCloudLayer3DRenderer = None
 
+from swiss_locator.styles.styling import style_layer
 from swiss_locator.swissgeodownloader.api.response_objects import SgdAsset
 from swiss_locator.swissgeodownloader.utils.utilities import log, translate
 
@@ -186,7 +189,9 @@ class QgisLayerCreatorTask(QgsTask):
     in the main thread.
     Point cloud layers are the exception: they are created in finished(), in
     the main thread, since PDAL indexes the file in a task of its own that
-    reports back to the layer."""
+    reports back to the layer.
+    The vector layers are styled in finished() too, from the style of their
+    collection, see swiss_locator.styles."""
 
     def __init__(self, description, fileList: list[SgdAsset]):
         super().__init__(description, QgsTask.Flag.CanCancel)
@@ -196,6 +201,8 @@ class QgisLayerCreatorTask(QgsTask):
         self.pointClouds: list[PointCloudSource] = []
         self.alreadyAdded: int = 0
         self.exception = None
+        # The file of each layer, by the id of the layer
+        self.layerFiles: dict[int, SgdAsset] = {}
 
     def run(self):
         if not self.fileList or len(self.fileList) == 0:
@@ -240,7 +247,7 @@ class QgisLayerCreatorTask(QgsTask):
                             if layer.source() in already_added:
                                 self.alreadyAdded += 1
                             else:
-                                self.layerList.append(layer)
+                                self.addLayer(layer, file)
                     continue
                 if file.path in already_added:
                     self.alreadyAdded += 1
@@ -249,20 +256,27 @@ class QgisLayerCreatorTask(QgsTask):
                 with contextlib.suppress(Exception):
                     rasterLyr = QgsRasterLayer(file.path, file.id)
                     if rasterLyr.isValid():
-                        self.layerList.append(rasterLyr)
+                        self.addLayer(rasterLyr, file)
                         continue
                     else:
                         del rasterLyr
                 with contextlib.suppress(Exception):
                     vectorLyr = QgsVectorLayer(file.path, file.id, "ogr")
                     if vectorLyr.isValid():
-                        self.layerList.append(vectorLyr)
+                        self.addLayer(vectorLyr, file)
                         continue
                     else:
                         del vectorLyr
 
         self.setProgress(100)
         return True
+
+    def addLayer(self, layer: QgsMapLayer, file: SgdAsset):
+        # As the docstring says: a layer of another thread would not get the
+        #  project as parent
+        layer.moveToThread(QCoreApplication.instance().thread())
+        self.layerList.append(layer)
+        self.layerFiles[id(layer)] = file
 
     @staticmethod
     def pointCloudsOf(file: SgdAsset) -> list[PointCloudSource]:
@@ -293,6 +307,22 @@ class QgisLayerCreatorTask(QgsTask):
 
     def finished(self, result):
         if result:
+            for layer in self.layerList:
+                file = self.layerFiles.get(id(layer))
+                if file is None:
+                    continue
+                try:
+                    style_layer(
+                        layer,
+                        getattr(file, "catalogId", ""),
+                        getattr(file, "collectionId", ""),
+                    )
+                except Exception as e:
+                    # Added unstyled rather than not at all
+                    log(
+                        f"Unable to style {layer.name()}: {e}",
+                        Qgis.MessageLevel.Warning,
+                    )
             for pointCloud in self.pointClouds:
                 layer = QgsPointCloudLayer(
                     pointCloud.source, pointCloud.name, pointCloud.provider

@@ -37,3 +37,9 @@ Choose the format under **file type**:
 
 The official survey of a large canton weighs hundreds of megabytes, over a
 gigabyte as INTERLIS: for one municipality, take its transfer file.
+
+Two datasets are drawn as on the plans when added as GeoPackage: the fixed
+points (LFP2, HFP2) with the symbols of the official survey in Cadastra, its
+font, which the plugin brings along, and their number when zoomed in; the
+hazard maps in red, blue, yellow and yellow-white hatched, from the most to the
+least exposed. The other datasets keep the style QGIS gives them.

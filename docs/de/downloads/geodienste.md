@@ -40,3 +40,10 @@ Wählen Sie das Format unter **Dateityp**:
 Die amtliche Vermessung eines grossen Kantons ist Hunderte von Megabyte gross,
 als INTERLIS über ein Gigabyte: Für eine Gemeinde nehmen Sie ihre
 Transferdatei.
+
+Zwei Datensätze werden wie auf den Plänen dargestellt, wenn sie als GeoPackage
+hinzugefügt werden: die Fixpunkte (LFP2, HFP2) mit den Symbolen der amtlichen
+Vermessung in Cadastra, ihrer Schrift, die das Plugin mitbringt, und ihrer
+Nummer beim Hineinzoomen; die Gefahrenkarten in Rot, Blau, Gelb und Gelb-Weiss
+schraffiert, von der stärksten zur schwächsten Gefährdung. Die übrigen
+Datensätze behalten den Stil, den QGIS ihnen gibt.

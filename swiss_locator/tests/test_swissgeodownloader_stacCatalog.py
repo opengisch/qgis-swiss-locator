@@ -155,6 +155,11 @@ class TestProcessItems(unittest.TestCase):
                 ("wildruhezonen_v2_1_AR_shp_lv95.zip", "vnd.shp"),
             ],
         )
+        # Where they come from, which styles their layers
+        self.assertEqual(
+            {(f.catalogId, f.collectionId) for f in result["files"]},
+            {("geodienste", "wildruhezonen")},
+        )
 
     def test_geodienste_transfers_named_after_the_canton(self):
         """The INTERLIS transfer of each canton of the fixed points has the

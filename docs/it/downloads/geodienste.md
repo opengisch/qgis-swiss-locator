@@ -38,3 +38,10 @@ Scegliere il formato sotto **Tipo di file**:
 
 La misurazione ufficiale di un grande cantone pesa centinaia di megabyte, oltre
 un gigabyte in INTERLIS: per un comune, prendere il suo file di trasferimento.
+
+Due set di dati vengono disegnati come sui piani quando sono aggiunti in
+GeoPackage: i punti fissi (PFP2, PFA2) con i simboli della misurazione
+ufficiale in Cadastra, il suo carattere, che il plugin porta con sé, e il loro
+numero ingrandendo; le carte dei pericoli in rosso, blu, giallo e tratteggiato
+giallo-bianco, dal più al meno esposto. Gli altri set di dati mantengono lo
+stile che QGIS dà loro.

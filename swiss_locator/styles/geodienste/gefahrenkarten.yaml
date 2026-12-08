@@ -1,0 +1,69 @@
+# The hazard maps of geodienste.ch in the colours of the Swiss hazard maps: red,
+# blue, yellow and yellow-white hatched, from the most to the least exposed.
+# The colours of the Darstellungsmodell of the Gefahrenkartierung of Glarus,
+# V1.3, p. 11; where no hazard is, transparent, as the Darstellungsbeschreibung
+# of the Naturgefahrenanalyse of St. Gallen draws it, p. 12.
+#
+# Model Gefahrenkartierung_V1_3 (ID 166.1): the synoptic map, the highest level
+# of all processes, and the map of each main process.
+
+catalog: geodienste
+collection: gefahrenkarten
+
+translations:
+  fr:
+    tables:
+      synoptisches_gefahrengebiet: secteur_de_danger_synoptique
+      gefahrengebiet: secteur_de_danger
+    fields:
+      maximale_gefahrenstufe: degre_de_danger_maximal
+      gefahrenstufe: degre_de_danger
+    values: {erheblich: eleve, mittel: moyen, gering: faible, Restgefaehrdung: danger_residuel}
+  it:
+    tables:
+      synoptisches_gefahrengebiet: area_di_pericolo_sinottica
+      gefahrengebiet: area_di_pericolo
+    fields:
+      maximale_gefahrenstufe: grado_di_pericolo_massimo
+      gefahrenstufe: grado_di_pericolo
+    values: {erheblich: elevato, mittel: medio, gering: basso, Restgefaehrdung: pericolo_residuo}
+
+layers:
+  synoptisches_gefahrengebiet:
+    # The map under it shows through
+    opacity: 0.6
+    field: maximale_gefahrenstufe
+    categories: &levels
+      - value: erheblich
+        title: {de: Erhebliche Gefährdung, fr: Danger élevé, it: Pericolo elevato, en: Substantial hazard}
+        z: 4
+        symbol:
+          type: fill
+          layers:
+            - {kind: simple_fill, color: "#ff0000"}
+      - value: mittel
+        title: {de: Mittlere Gefährdung, fr: Danger moyen, it: Pericolo medio, en: Moderate hazard}
+        z: 3
+        symbol:
+          type: fill
+          layers:
+            - {kind: simple_fill, color: "#0000ff"}
+      - value: gering
+        title: {de: Geringe Gefährdung, fr: Danger faible, it: Pericolo basso, en: Low hazard}
+        z: 2
+        symbol:
+          type: fill
+          layers:
+            - {kind: simple_fill, color: "#ffff00"}
+      - value: Restgefaehrdung
+        title: {de: Restgefährdung, fr: Danger résiduel, it: Pericolo residuo, en: Residual hazard}
+        z: 1
+        symbol:
+          type: fill
+          layers:
+            - {kind: simple_fill, color: "#ffffff"}
+            - {kind: line_pattern_fill, color: "#ffff00", angle: 45, distance: 2, width: 0.8}
+  gefahrengebiet:
+    opacity: 0.6
+    field: gefahrenstufe
+    categories: *levels
