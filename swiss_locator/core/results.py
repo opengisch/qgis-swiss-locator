@@ -213,6 +213,7 @@ class STACResult(ResultBase):
         href: str,
         path: str = "",
         coordsys: str = "",
+        formats: list[list[str]] | None = None,
     ):
         self.collection_id = collection_id
         self.collection_name = collection_name
@@ -225,6 +226,10 @@ class STACResult(ResultBase):
         self.id = asset_id
         # EPSG code from the STAC metadata (proj:epsg)
         self.coordsys = coordsys
+        # Of a collection: the formats of its files, each a format, a
+        #  resolution and a variant, whose files in the map extent can be
+        #  downloaded at once
+        self.formats = formats or []
 
     def as_definition(self):
         definition = {
@@ -237,6 +242,7 @@ class STACResult(ResultBase):
             "href": self.href,
             "path": self.path,
             "coordsys": self.coordsys,
+            "formats": self.formats,
         }
         return json.dumps(definition)
 
@@ -251,6 +257,7 @@ class STACResult(ResultBase):
             dict_data["href"],
             dict_data["path"],
             dict_data.get("coordsys", ""),
+            dict_data.get("formats", []),
         )
 
     @property

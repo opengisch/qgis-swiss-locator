@@ -156,6 +156,26 @@ class TestProcessItems(unittest.TestCase):
             ],
         )
 
+    def test_geodienste_transfers_named_after_the_canton(self):
+        """The INTERLIS transfer of each canton of the fixed points has the
+        same name: each is named after its canton, as the zip files are"""
+        items = []
+        for canton in ("AG", "BS"):
+            item = geodiensteCanton(canton)
+            href = f"https://geodienste.ch/downloads/interlis/fixpunkte/{canton}/fpds2_cf8ad612.xtf"
+            item.setAssets(
+                {"fpds2_cf8ad612.xtf": QgsStacAsset(href, "", "", XTF, ["data"])}
+            )
+            items.append(item)
+        result = ApiGeodienste()._processItems(items, FakeTask(), "fixpunkte")
+        self.assertEqual(
+            sorted(f.id for f in result["files"]),
+            [
+                "wildruhezonen_v2_1_AG_fpds2_cf8ad612.xtf",
+                "wildruhezonen_v2_1_BS_fpds2_cf8ad612.xtf",
+            ],
+        )
+
 
 class TestGeodienste(unittest.TestCase):
     def test_language(self):

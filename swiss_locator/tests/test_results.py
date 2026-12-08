@@ -219,11 +219,21 @@ class TestSTACResultRoundTrip(unittest.TestCase):
         self.assertEqual(restored.path, original.path)
         self.assertEqual(restored.coordsys, "2056")
 
+    def test_round_trip_formats(self):
+        original = STACResult(
+            "fixpunkte", "Fixpunkte", "", "", "", "", formats=[["GeoPackage", "", ""]]
+        )
+        restored = result_from_data(original.as_definition())
+        self.assertEqual(restored.formats, [["GeoPackage", "", ""]])
+
     def test_definition_without_coordsys(self):
         """Definitions stored before coordsys was added still load."""
         data = json.loads(STACResult("c", "n", "a", "d", "t", "h").as_definition())
         del data["coordsys"]
-        self.assertEqual(STACResult.from_dict(data).coordsys, "")
+        del data["formats"]
+        restored = STACResult.from_dict(data)
+        self.assertEqual(restored.coordsys, "")
+        self.assertEqual(restored.formats, [])
 
     def test_default_path(self):
         original = STACResult("coll_id", "coll_name", "asset", "desc", "type", "href")

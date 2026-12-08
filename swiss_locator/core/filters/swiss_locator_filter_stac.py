@@ -6,12 +6,15 @@ from copy import deepcopy
 from qgis.PyQt import sip
 from qgis.PyQt.QtCore import pyqtSignal
 from qgis.PyQt.QtNetwork import QNetworkReply, QNetworkRequest
+from qgis.PyQt.QtWidgets import QMessageBox
 from qgis.core import (
     QgsTask,
     QgsProject,
     QgsMapLayer,
     Qgis,
     QgsApplication,
+    QgsCoordinateReferenceSystem,
+    QgsCoordinateTransform,
     QgsFeedback,
     QgsLocatorResult,
 )
@@ -24,8 +27,12 @@ from swiss_locator.core.filters.map_geo_admin_stac import (
     stac_items_url,
 )
 from swiss_locator.core.filters.response_cache import ResponseCache
-from swiss_locator.core.filters.swiss_locator_filter import SwissLocatorFilter
+from swiss_locator.core.filters.swiss_locator_filter import (
+    SwissLocatorFilter,
+    result_from_data,
+)
 from swiss_locator.core.results import NoResult, STACResult
+from swiss_locator.swissgeodownloader.api.api_caller_task import GetFileListTask
 from swiss_locator.swissgeodownloader.api.catalogs import (
     STAC_CATALOGS,
     ApiBaselStadt,
@@ -34,12 +41,16 @@ from swiss_locator.swissgeodownloader.api.catalogs import (
 )
 from swiss_locator.swissgeodownloader.api.datageoadmin import ApiDataGeoAdmin
 from swiss_locator.swissgeodownloader.api.file_downloads import FileDownloads
-from swiss_locator.swissgeodownloader.api.response_objects import SgdStacCollection
-from swiss_locator.swissgeodownloader.api.stac_catalog import ApiStacCatalog
+from swiss_locator.swissgeodownloader.api.response_objects import (
+    SgdAsset,
+    SgdStacCollection,
+)
+from swiss_locator.swissgeodownloader.api.stac_catalog import API_EPSG, ApiStacCatalog
 from swiss_locator.swissgeodownloader.ui.download_progress import DownloadProgress
 from swiss_locator.swissgeodownloader.utils.qgis_layer_creator_task import (
     createQgisLayersInTask,
 )
+from swiss_locator.swissgeodownloader.utils.utilities import filesizeFormatter
 from swiss_locator.utils.utils import get_save_location
 
 FILE_TYPE_ICONS = {
@@ -69,6 +80,70 @@ FILE_TYPE_ICONS = {
     "laszip": "/mIconPointCloudLayer.svg",
     "filter": "/mIndicatorFilter.svg",
 }
+
+# The name of the format of a file, from the first part of its media type
+#  found, e.g. GeoPackage for application/x.geopackage+zip
+FORMAT_NAMES = (
+    ("geopackage", "GeoPackage"),
+    ("shapefile", "Shapefile"),
+    ("shp", "Shapefile"),
+    ("interlis+xml", "INTERLIS XTF"),
+    ("interlis", "INTERLIS"),
+    ("csv", "CSV"),
+    ("filegdb", "FileGDB"),
+    ("flatgeobuf", "FlatGeobuf"),
+    ("geo+json", "GeoJSON"),
+    ("kmz", "KMZ"),
+    ("kml", "KML"),
+    ("dxf", "DXF"),
+    ("dwg", "DWG"),
+    ("copc", "COPC"),
+    ("laszip", "LAZ"),
+    ("las", "LAS"),
+    ("cloud-optimized", "COG"),
+    ("tiff", "GeoTIFF"),
+    ("xyz", "XYZ"),
+    ("ascii", "ASCII Grid"),
+    ("netcdf", "NetCDF"),
+    ("pdf", "PDF"),
+    ("jpeg", "JPEG"),
+    ("png", "PNG"),
+)
+
+
+def format_name(media_type: str | None) -> str:
+    media_type = (media_type or "").lower()
+    for part, name in FORMAT_NAMES:
+        if part in media_type:
+            return name
+    # e.g. zip for application/zip
+    return media_type.split(";")[0].split("/")[-1].removeprefix("x.") or "?"
+
+
+def file_format(media_type: str | None, resolution, variant) -> list[str]:
+    """The format of a file, as the files to download at once are chosen: its
+    format, its resolution and its variant, e.g. GeoTIFF, 0.1 (m) for the
+    finest SWISSIMAGE"""
+    # As the file list reads them, see ApiStacCatalog._processItems()
+    return [format_name(media_type), str(resolution or ""), str(variant or "")]
+
+
+def most_recent_per_place(files: list[SgdAsset]) -> list[SgdAsset]:
+    """The most recent files of each place, e.g. the last survey of a tile of
+    swissALTI3D, in the order of the files"""
+    latest = {}
+    for file in files:
+        # Without a bounding box, a file is its own place
+        key = (file.bboxKey or file.id, file.propKey)
+        kept = latest.get(key)
+        if kept and file.timestamp and kept[0].timestamp:
+            if file.timestamp > kept[0].timestamp:
+                kept = None
+            elif file.timestamp < kept[0].timestamp:
+                continue
+        latest[key] = [*(kept or []), file]
+    keep = {id(file) for kept in latest.values() for file in kept}
+    return [file for file in files if id(file) in keep]
 
 
 class CatalogState:
@@ -105,6 +180,8 @@ class SwissLocatorFilterSTAC(SwissLocatorFilter):
     HEADERS = {b"User-Agent": USER_AGENT}
     # Seconds before collections that could not be loaded are asked again
     COLLECTIONS_RETRY = 60
+    # More files to download at once are confirmed first
+    CONFIRM_FILE_COUNT = 20
 
     # Catalog id, collection id
     show_filter_widget = pyqtSignal(str, str)
@@ -119,6 +196,8 @@ class SwissLocatorFilterSTAC(SwissLocatorFilter):
         super().__init__(FilterType.STAC, iface, crs)
 
         self.stac_fetch_task: QgsTask | None = None
+        # The requests of the files in the map extent, until they end
+        self.file_list_tasks: set[QgsTask] = set()
         self.available_collections: dict[str, SgdStacCollection] = {}
         self.search_strings = []
         self.collection_ids = []
@@ -379,7 +458,18 @@ class SwissLocatorFilterSTAC(SwissLocatorFilter):
         else:
             # If the collection has too many items/assets, only the collection
             #  itself is listed in the locator and further filtering is done
-            #  in a filter dialog
+            #  in a filter dialog. Its right-click menu downloads the files of
+            #  a format in the map extent, the formats those of the first items.
+            formats = []
+            for item in response["features"]:
+                for asset_id, asset in item["assets"].items():
+                    asset_format = file_format(
+                        self.catalog.mediaType(asset_id, asset.get("type")),
+                        asset.get("gsd"),
+                        asset.get("geoadmin:variant"),
+                    )
+                    if asset_format not in formats:
+                        formats.append(asset_format)
             result = STACResult(
                 stac_collection.id(),
                 stac_collection.title(),
@@ -387,6 +477,7 @@ class SwissLocatorFilterSTAC(SwissLocatorFilter):
                 stac_collection.description(),
                 "",
                 "",
+                formats=formats,
             )
 
             self.create_locator_result(
@@ -395,9 +486,22 @@ class SwissLocatorFilterSTAC(SwissLocatorFilter):
                 "",
                 result.as_definition(),
                 "filter",
+                [
+                    QgsLocatorResult.ResultAction(
+                        action_id,
+                        self.tr("Download the {} files in the map extent").format(
+                            self.format_description(asset_format)
+                        ),
+                        QgsApplication.iconPath("mActionFileSave.svg"),
+                    )
+                    # 0 would trigger the result itself
+                    for action_id, asset_format in enumerate(formats, 1)
+                ],
             )
 
-    def create_locator_result(self, group, title, description, user_data, icon):
+    def create_locator_result(
+        self, group, title, description, user_data, icon, actions=None
+    ):
         result = QgsLocatorResult()
         result.filter = self
         result.group = group
@@ -405,8 +509,20 @@ class SwissLocatorFilterSTAC(SwissLocatorFilter):
         result.description = description
         result.userData = user_data
         result.icon = QgsApplication.getThemeIcon(self.get_matching_result_icon(icon))
+        if actions:
+            result.actions = actions
         self.result_found = True
         self.resultFetched.emit(result)
+
+    def format_description(self, asset_format: list[str]) -> str:
+        """e.g. GeoTIFF 0.1 m"""
+        name, resolution, variant = asset_format
+        parts = [name]
+        if resolution:
+            parts.append(self.tr("{} m").format(resolution))
+        if variant:
+            parts.append(variant)
+        return " ".join(parts)
 
     @staticmethod
     def get_matching_result_icon(file_type):
@@ -444,7 +560,118 @@ class SwissLocatorFilterSTAC(SwissLocatorFilter):
                 self.displayName(), msg, Qgis.MessageLevel.Warning, None
             )
         for asset in downloaded:
-            self.add_asset_to_qgis(asset)
+            if isinstance(asset, STACResult):
+                self.add_asset_to_qgis(asset)
+        files = [file for file in downloaded if isinstance(file, SgdAsset)]
+        if files:
+            createQgisLayersInTask(
+                files,
+                lambda layers=None, alreadyAdded=0, exception=None: (
+                    self.files_added_to_qgis(files, layers, exception)
+                ),
+            )
+
+    def files_added_to_qgis(
+        self, files: list[SgdAsset], layers: list[QgsMapLayer] | None, exception=None
+    ):
+        if layers:
+            QgsProject.instance().addMapLayers(layers)
+        msg = self.tr("Downloaded {} files to {}").format(
+            len(files), os.path.dirname(files[0].path)
+        )
+        level = Qgis.MessageLevel.Success
+        if exception:
+            msg += ". " + self.tr("Unable to add layer to QGIS: {}").format(exception)
+            level = Qgis.MessageLevel.Warning
+        self.info(msg, level)
+        self.message_emitted.emit(self.displayName(), msg, level, None)
+
+    def triggerResultFromAction(self, result: QgsLocatorResult, action_id: int):
+        self.clearPreviousResults()
+        collection = result_from_data(result)
+        if isinstance(collection, STACResult) and 0 < action_id <= len(
+            collection.formats
+        ):
+            self.download_in_extent(collection, collection.formats[action_id - 1])
+
+    def download_in_extent(self, collection: STACResult, asset_format: list[str]):
+        """Download the files of a format of a collection in the map extent,
+        once their list is received"""
+        map_settings = self.map_canvas.mapSettings()
+        transform = QgsCoordinateTransform(
+            map_settings.destinationCrs(),
+            QgsCoordinateReferenceSystem(API_EPSG),
+            QgsProject.instance(),
+        )
+        extent = transform.transformBoundingBox(map_settings.visibleExtent())
+        description = self.format_description(asset_format)
+        task = GetFileListTask(
+            self.catalog,
+            self.iface.messageBar(),
+            self.tr("Looking for the {} files of {} in the map extent").format(
+                description, collection.collection_name
+            ),
+            collectionId=collection.collection_id,
+            bbox=[
+                extent.xMinimum(),
+                extent.yMinimum(),
+                extent.xMaximum(),
+                extent.yMaximum(),
+            ],
+        )
+        # Kept until it ends: its slots hold it, which PyQt could collect
+        self.file_list_tasks.add(task)
+        task.taskCompleted.connect(
+            lambda: self.files_in_extent_received(task, collection, asset_format)
+        )
+        task.taskTerminated.connect(lambda: self.file_list_tasks.discard(task))
+        QgsApplication.taskManager().addTask(task)
+
+    def files_in_extent_received(
+        self, task: QgsTask, collection: STACResult, asset_format: list[str]
+    ):
+        self.file_list_tasks.discard(task)
+        files = most_recent_per_place(
+            [
+                file
+                for file in (task.output or {}).get("files", [])
+                if not file.isStreamable
+                and file_format(file.mediaType(), file.resolution, file.category)
+                == asset_format
+            ]
+        )
+        description = self.format_description(asset_format)
+        if not files:
+            self.message_emitted.emit(
+                self.displayName(),
+                self.tr("No {} files of {} in the map extent").format(
+                    description, collection.collection_name
+                ),
+                Qgis.MessageLevel.Info,
+                None,
+            )
+            return
+
+        if len(files) > self.CONFIRM_FILE_COUNT:
+            sizes = [file.properties.get("file:size") for file in files]
+            question = self.tr("Download {} {} files of {}?").format(
+                len(files), description, collection.collection_name
+            )
+            if all(isinstance(size, int) for size in sizes):
+                question += " " + self.tr("About {}.").format(
+                    filesizeFormatter(sum(sizes))
+                )
+            answer = QMessageBox.question(
+                self.iface.mainWindow(), self.displayName(), question
+            )
+            if answer != QMessageBox.StandardButton.Yes:
+                return
+
+        folder = get_save_location(
+            self.tr("Choose download location for {} files").format(len(files))
+        )
+        if folder:
+            self.download_files(files, folder, collection.collection_name)
 
     def add_asset_to_qgis(self, asset: STACResult):
         if not os.path.exists(asset.path) and not asset.is_streamed:

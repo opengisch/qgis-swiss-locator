@@ -19,6 +19,10 @@ canton. Tous les cantons ne publient pas tous les jeux de données, et certains
 ne livrent les leurs qu'avec un compte sur geodienste.ch, comme la mensuration
 officielle de Lucerne ou de Vaud : leur téléchargement échoue.
 
+Un clic droit sur le résultat télécharge les fichiers d'un format pour les
+cantons de la vue de la carte, sans le panneau : **Download the GeoPackage
+files in the map extent**.
+
 ![Les plans d'affectation des cantons autour de Berne, en GeoPackage](../assets/screenshots/downloads-geodienste.png)
 
 Choisissez le format sous **Type de données** :
