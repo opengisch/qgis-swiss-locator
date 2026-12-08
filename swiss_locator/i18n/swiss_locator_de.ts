@@ -138,7 +138,7 @@
     <message>
         <location filename="../ui/config.ui"/>
         <source>Local data catalogs</source>
-        <translation type="unfinished"></translation>
+        <translation>Lokale Datenkataloge</translation>
     </message>
     <message>
         <location filename="../ui/config.ui"/>
@@ -212,12 +212,12 @@
     <message>
         <location filename="../swissgeodownloader/ui/file_list_table.py"/>
         <source>Deselect all</source>
-        <translation type="unfinished"></translation>
+        <translation>Alle abwählen</translation>
     </message>
     <message>
         <location filename="../swissgeodownloader/ui/file_list_table.py"/>
         <source>Select all</source>
-        <translation type="unfinished"></translation>
+        <translation>Alle auswählen</translation>
     </message>
 </context>
 <context>
@@ -349,17 +349,17 @@
     <message>
         <location filename="../gui/local_catalogs_widget.py"/>
         <source>geodienste.ch (geodata of the cantons)</source>
-        <translation type="unfinished"></translation>
+        <translation>geodienste.ch (Geodaten der Kantone)</translation>
     </message>
     <message>
         <location filename="../gui/local_catalogs_widget.py"/>
         <source>viageo.ch (canton of Vaud and its municipalities)</source>
-        <translation type="unfinished"></translation>
+        <translation>viageo.ch (Kanton Waadt und seine Gemeinden)</translation>
     </message>
     <message>
         <location filename="../gui/local_catalogs_widget.py"/>
         <source>Basel-Stadt (geo.bs.ch)</source>
-        <translation type="unfinished"></translation>
+        <translation>Basel-Stadt (geo.bs.ch)</translation>
     </message>
 </context>
 <context>
@@ -448,7 +448,7 @@
     <message>
         <location filename="../swissgeodownloader/ui/sgd_dockwidget.py"/>
         <source>Select on map</source>
-        <translation type="unfinished"></translation>
+        <translation>Auf der Karte auswählen</translation>
     </message>
     <message>
         <location filename="../swissgeodownloader/ui/sgd_dockwidget.py"/>
@@ -456,7 +456,10 @@
 • click a footprint to select or deselect its files
 • drag a rectangle to select the files it touches
 • hold {} while dragging to deselect them</source>
-        <translation type="unfinished"></translation>
+        <translation>Wählen Sie die herunterzuladenden Dateien auf der Karte:
+• Klicken Sie auf einen Umriss, um seine Dateien aus- oder abzuwählen
+• Ziehen Sie ein Rechteck auf, um die Dateien auszuwählen, die es berührt
+• Halten Sie dabei {} gedrückt, um sie abzuwählen</translation>
     </message>
     <message>
         <location filename="../swissgeodownloader/ui/sgd_dockwidget.py"/>
@@ -719,22 +722,22 @@ Weitere Informationen:
     <message>
         <location filename="../core/filters/swiss_locator_filter_stac.py"/>
         <source>geodienste.ch STAC file download</source>
-        <translation type="unfinished"></translation>
+        <translation>geodienste.ch STAC Datei-Download</translation>
     </message>
     <message>
         <location filename="../core/filters/swiss_locator_filter_stac.py"/>
         <source>Loading the datasets of {}: search again in a moment</source>
-        <translation type="unfinished"></translation>
+        <translation>Die Datensätze von {} werden geladen: Suchen Sie gleich noch einmal</translation>
     </message>
     <message>
         <location filename="../core/filters/swiss_locator_filter_stac.py"/>
         <source>The datasets of {} could not be loaded: search again in a minute</source>
-        <translation type="unfinished"></translation>
+        <translation>Die Datensätze von {} konnten nicht geladen werden: Suchen Sie in einer Minute noch einmal</translation>
     </message>
     <message>
         <location filename="../core/filters/swiss_locator_filter_stac.py"/>
         <source>{} refuses requests for now: search again in a few minutes</source>
-        <translation type="unfinished"></translation>
+        <translation>{} lehnt Anfragen vorübergehend ab: Suchen Sie in einigen Minuten noch einmal</translation>
     </message>
     <message>
         <location filename="../core/filters/swiss_locator_filter_stac.py"/>
@@ -823,37 +826,37 @@ Weitere Informationen:
     <message>
         <location filename="../gui/welcome_dialog.py"/>
         <source>Swiss Locator</source>
-        <translation type="unfinished"></translation>
+        <translation>Swiss Locator</translation>
     </message>
     <message>
         <location filename="../gui/welcome_dialog.py"/>
         <source>Welcome to Swiss Locator</source>
-        <translation type="unfinished"></translation>
+        <translation>Willkommen bei Swiss Locator</translation>
     </message>
     <message>
         <location filename="../gui/welcome_dialog.py"/>
         <source>Search the geodata of Switzerland from the locator bar of QGIS: places, layers, features and files to download.</source>
-        <translation type="unfinished"></translation>
+        <translation>Durchsuchen Sie die Geodaten der Schweiz über die Suchleiste von QGIS: Orte, Layer, Objekte und Dateien zum Herunterladen.</translation>
     </message>
     <message>
         <location filename="../gui/welcome_dialog.py"/>
         <source>Local data catalogs</source>
-        <translation type="unfinished"></translation>
+        <translation>Lokale Datenkataloge</translation>
     </message>
     <message>
         <location filename="../gui/welcome_dialog.py"/>
         <source>On top of the files of the Swiss Geoportal, search and download those of local catalogs:</source>
-        <translation type="unfinished"></translation>
+        <translation>Zusätzlich zu den Dateien des Schweizer Geoportals können Sie die Dateien lokaler Kataloge suchen und herunterladen:</translation>
     </message>
     <message>
         <location filename="../gui/welcome_dialog.py"/>
         <source>To change these choices later, open the settings of the plugin from Settings ▸ Options ▸ Locator.</source>
-        <translation type="unfinished"></translation>
+        <translation>Um diese Auswahl später zu ändern, öffnen Sie die Einstellungen des Plugins unter Einstellungen ▸ Optionen ▸ Suche.</translation>
     </message>
     <message>
         <location filename="../gui/welcome_dialog.py"/>
         <source>Open Settings</source>
-        <translation type="unfinished"></translation>
+        <translation>Einstellungen öffnen</translation>
     </message>
 </context>
 <context>

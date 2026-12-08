@@ -13,8 +13,9 @@ zu jenem des Geoportals durchsuchen soll:
 [Basel-Stadt](downloads/basel-stadt.md).
 geodienste.ch ist standardmässig aktiviert.
 Aktivieren Sie die gewünschten und klicken Sie auf **OK**, oder auf
-**Open Settings** für die [Konfiguration](configuration.md#in-the-plugin) des
-Plugins, wo sich die Auswahl später ändern lässt.
+**Einstellungen öffnen** für die
+[Konfiguration](configuration.md#in-the-plugin) des Plugins, wo sich die
+Auswahl später ändern lässt.
 
 ## Suchen
 

@@ -59,7 +59,8 @@ Nel pannello **Swiss Locator: Filtra i file da scaricare**:
    **Tipo di file**, la **Risoluzione [m]** e la **Data**. I contorni dei file
    vengono disegnati sulla mappa.
 3. Scegliere i file: selezionarli o deselezionarli nell'elenco, oppure tutti
-   insieme con **Select all** o **Deselect all**. Con **Select on map**, fare
+   insieme con **Seleziona tutto** o **Deseleziona tutto**. Con
+   **Seleziona sulla mappa**, fare
    clic su un contorno per selezionare o deselezionare i suoi file, oppure
    trascinare un rettangolo per selezionare i file che tocca; tenere premuto
    ++ctrl++ durante il trascinamento per deselezionarli.

@@ -13,8 +13,8 @@ dort mit ihrem Präfix aufgeführt:
 
 Das Herunterladen von Daten hat eine Suche pro Katalog, mit demselben Präfix:
 **Schweizer Geoportal STAC Datei-Download**, dazu
-**geodienste.ch STAC file download**, **viageo.ch STAC file download** und
-**Basel-Stadt STAC file download** für die
+**geodienste.ch STAC Datei-Download**, **viageo.ch STAC Datei-Download** und
+**Basel-Stadt STAC Datei-Download** für die
 [gewählten lokalen Kataloge](#in-the-plugin).
 
 ![Die Einstellungen der Suche in den Optionen von QGIS](assets/screenshots/options-locator.png)
@@ -51,7 +51,7 @@ Jede Suche, ausser den Basiskarten, hat ihren eigenen Reiter:
 :   Ein Datensatz mit mehr Dateien öffnet das Filterfenster, statt sie
     aufzulisten.
 
-**Local data catalogs** (Daten herunterladen)
+**Lokale Datenkataloge** (Daten herunterladen)
 :   Die Kataloge, die zusätzlich zu jenem des Geoportals durchsucht werden:
     geodienste.ch für die Daten der Kantone, viageo.ch für den Kanton Waadt
     und seine Gemeinden, und Basel-Stadt. Das
