@@ -37,6 +37,10 @@ swissSURFACE3D bis 2023: Die Punktwolke wird neben dem Archiv entpackt und zur
 Karte hinzugefügt. QGIS indexiert sie, bevor es sie anzeigt, was einen Moment
 dauert.
 
+Der Download zeigt seinen Fortschritt in der Meldungsleiste über der Karte:
+die Datei, wie viele von allen, wie viel der Datei, und eine Schaltfläche, um
+ihn abzubrechen. QGIS bleibt währenddessen bedienbar.
+
 Dateien, die QGIS über das Netzwerk lesen kann, etwa Cloud Optimized GeoTIFF
 und Cloud Optimized Point Cloud (COPC), erscheinen zweimal: Der zweite Eintrag,
 mit *gestreamt* gekennzeichnet, fügt die Datei zur Karte hinzu, ohne sie

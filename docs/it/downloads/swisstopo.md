@@ -37,6 +37,10 @@ scaricati, salvo se contengono una nuvola di punti, come swissSURFACE3D fino al
 2023: la nuvola di punti viene estratta accanto all'archivio e aggiunta alla
 mappa. QGIS la indicizza prima di visualizzarla, il che richiede un momento.
 
+Il download mostra il suo avanzamento nella barra dei messaggi sopra la mappa:
+il file, quanti sul totale, quanto del file, e un pulsante per annullarlo.
+QGIS resta utilizzabile nel frattempo.
+
 I file che QGIS può leggere via rete, come i Cloud Optimized GeoTIFF e i Cloud
 Optimized Point Cloud (COPC), sono elencati due volte: la seconda voce,
 contrassegnata con *streamed*, aggiunge il file alla mappa senza scaricarlo.

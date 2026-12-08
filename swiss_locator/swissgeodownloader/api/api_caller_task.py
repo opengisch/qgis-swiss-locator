@@ -86,9 +86,3 @@ class GetFileListTask(ApiCallerTask):
     def run_task(self):
         self.successMsg = self.tr("file list received")
         self.output = self.apiRef.getFileList(self, **self.kwargs)
-
-
-class DownloadFilesTask(ApiCallerTask):
-    def run_task(self):
-        self.successMsg = self.tr("files downloaded")
-        self.output = self.apiRef.downloadFiles(self, **self.kwargs)

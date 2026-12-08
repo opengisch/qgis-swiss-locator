@@ -26,7 +26,6 @@ from swiss_locator.core.filters.map_geo_admin_stac import (
 from swiss_locator.core.filters.response_cache import ResponseCache
 from swiss_locator.core.filters.swiss_locator_filter import SwissLocatorFilter
 from swiss_locator.core.results import NoResult, STACResult
-from swiss_locator.swissgeodownloader.api.api_caller_task import DownloadFilesTask
 from swiss_locator.swissgeodownloader.api.catalogs import (
     STAC_CATALOGS,
     ApiBaselStadt,
@@ -34,8 +33,10 @@ from swiss_locator.swissgeodownloader.api.catalogs import (
     ApiViageo,
 )
 from swiss_locator.swissgeodownloader.api.datageoadmin import ApiDataGeoAdmin
+from swiss_locator.swissgeodownloader.api.file_downloads import FileDownloads
 from swiss_locator.swissgeodownloader.api.response_objects import SgdStacCollection
 from swiss_locator.swissgeodownloader.api.stac_catalog import ApiStacCatalog
+from swiss_locator.swissgeodownloader.ui.download_progress import DownloadProgress
 from swiss_locator.swissgeodownloader.utils.qgis_layer_creator_task import (
     createQgisLayersInTask,
 )
@@ -118,8 +119,6 @@ class SwissLocatorFilterSTAC(SwissLocatorFilter):
         super().__init__(FilterType.STAC, iface, crs)
 
         self.stac_fetch_task: QgsTask | None = None
-        self.stac_download_task: QgsTask | None = None
-        self.stac_layer_create_task: QgsTask | None = None
         self.available_collections: dict[str, SgdStacCollection] = {}
         self.search_strings = []
         self.collection_ids = []
@@ -426,34 +425,26 @@ class SwissLocatorFilterSTAC(SwissLocatorFilter):
         folder_path = get_save_location(self.tr("Choose download location"))
         if not folder_path:
             return
-
-        file_path = os.path.join(folder_path, asset.asset_id)
-        if os.path.exists(file_path):
-            os.remove(file_path)
-
-        # Download the asset in a separate event loop
-        asset.path = file_path
         self.info(f"fetching {asset.href}")
+        self.download_files([asset], folder_path, asset.collection_name)
 
-        def on_download_error():
-            level = Qgis.MessageLevel.Warning
-            msg = self.tr("Unable to download file {}").format(asset.asset_id)
-            self.info(msg, level)
+    def download_files(self, files: list, folder: str, title: str):
+        """In the main thread, without blocking it, the progress in the
+        message bar, then add them to the project"""
+        downloads = FileDownloads(files, folder, self)
+        downloads.finished.connect(self.files_downloaded)
+        DownloadProgress(downloads, self.iface.messageBar(), title)
+        downloads.start()
 
-        self.stac_download_task = DownloadFilesTask(
-            self.catalog,
-            self.iface.messageBar(),
-            self.tr("download {}").format(asset.asset_id),
-            fileList=[asset],
-            outputDir=folder_path,
-        )
-        # Listen for finished api call
-        self.stac_download_task.taskCompleted.connect(
-            lambda: self.add_asset_to_qgis(asset)
-        )
-        self.stac_download_task.taskTerminated.connect(on_download_error)
-        # Add task to task manager
-        QgsApplication.taskManager().addTask(self.stac_download_task)
+    def files_downloaded(self, downloaded: list, failed: list, canceled: bool):
+        if failed:
+            msg = self.tr("Unable to download file {}").format(", ".join(failed))
+            self.info(msg, Qgis.MessageLevel.Warning)
+            self.message_emitted.emit(
+                self.displayName(), msg, Qgis.MessageLevel.Warning, None
+            )
+        for asset in downloaded:
+            self.add_asset_to_qgis(asset)
 
     def add_asset_to_qgis(self, asset: STACResult):
         if not os.path.exists(asset.path) and not asset.is_streamed:

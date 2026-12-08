@@ -43,11 +43,12 @@ from swiss_locator.core.filters.response_cache import ResponseCache
 from swiss_locator.core.filters.map_geo_admin_stac import (
     collections_to_searchable_strings,
 )
+from swiss_locator.core.filters import swiss_locator_filter_stac
 from swiss_locator.core.filters.swiss_locator_filter_stac import (
     CatalogState,
     SwissLocatorFilterSTAC,
 )
-from swiss_locator.core.results import result_from_data
+from swiss_locator.core.results import STACResult, result_from_data
 from swiss_locator.swissgeodownloader.api.catalogs import (
     ApiBaselStadt,
     ApiGeodienste,
@@ -355,6 +356,39 @@ class TestLocatorFilterSTAC(unittest.TestCase):
                 "https://geodienste.ch/stac/fra/collections/wildruhezonen/items",
             ],
         )
+
+    def test_download_asset(self):
+        """Downloaded into the folder chosen, its progress in the message
+        bar, then added to the project"""
+        _filter = self._make_geodienste_filter()
+        asset = STACResult(
+            "wildruhezonen",
+            "Wildruhezonen",
+            "wildruhezonen_AR_gpkg.zip",
+            "",
+            "application/geopackage+sqlite3",
+            "https://example.com/wildruhezonen_AR_gpkg.zip",
+        )
+        with (
+            mock.patch.object(
+                swiss_locator_filter_stac, "get_save_location", return_value="/tmp/x"
+            ),
+            mock.patch.object(swiss_locator_filter_stac, "FileDownloads") as downloads,
+            mock.patch.object(
+                swiss_locator_filter_stac, "DownloadProgress"
+            ) as progress,
+        ):
+            _filter.download_asset(asset)
+        downloads.assert_called_once_with([asset], "/tmp/x", _filter)
+        downloads.return_value.start.assert_called_once_with()
+        self.assertEqual(progress.call_args[0][2], "Wildruhezonen")
+
+        messages = []
+        _filter.message_emitted.connect(lambda *args: messages.append(args[1]))
+        with mock.patch.object(_filter, "add_asset_to_qgis") as add:
+            _filter.files_downloaded([asset], ["other.zip"], False)
+        add.assert_called_once_with(asset)
+        self.assertEqual(messages, ["Unable to download file other.zip"])
 
     def test_local_search_no_match(self):
         """Unmatched terms should return an empty list."""

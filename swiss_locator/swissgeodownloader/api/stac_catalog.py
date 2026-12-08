@@ -296,9 +296,6 @@ class ApiStacCatalog:
 
         return {"files": fileList, "filters": filterItems}
 
-    def downloadFiles(self, task: QgsTask, fileList, outputDir):
-        return self.stacClient.downloadFiles(task, fileList, outputDir)
-
     def tr(self, message):
         # The strings of this class are translated in its context, also when
         #  a subclass runs them
