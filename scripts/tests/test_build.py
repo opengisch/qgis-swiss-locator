@@ -167,6 +167,45 @@ class TestLocalBuild(BuildTestCase):
         self.assertTrue(self.exists("b.json"))
 
 
+class TestGitlab(BuildTestCase):
+    """Datasets also harvested on GitLab, see scripts/gitlab_harvest.py."""
+
+    def build_with_gitlab(self, gitlab_data, publish=True, gitlab=True):
+        received = []
+
+        def build_function(previous, **kwargs):
+            received.append(kwargs)
+            return [1]
+
+        datasets = [Dataset("g.json", build_function, len, gitlab=gitlab)]
+        with mock.patch.object(
+            build, "harvested_data", return_value=gitlab_data
+        ) as harvested_data:
+            report = self.build_files(datasets, publish=publish)
+        return received, harvested_data, report["g.json"]
+
+    def test_publish_gets_gitlab_data(self):
+        received, harvested_data, entry = self.build_with_gitlab([2])
+        harvested_data.assert_called_once_with("g.json")
+        self.assertEqual(received, [{"gitlab": [2]}])
+        self.assertEqual(entry["status"], "updated")
+
+    def test_publish_without_gitlab_data(self):
+        received, _, entry = self.build_with_gitlab(None)
+        self.assertEqual(received, [{"gitlab": None}])
+        self.assertEqual(entry["status"], "updated")
+
+    def test_local_build_does_not_download_it(self):
+        received, harvested_data, _ = self.build_with_gitlab([2], publish=False)
+        harvested_data.assert_not_called()
+        self.assertEqual(received, [{"gitlab": None}])
+
+    def test_other_datasets_do_not_get_it(self):
+        received, harvested_data, _ = self.build_with_gitlab([2], gitlab=False)
+        harvested_data.assert_not_called()
+        self.assertEqual(received, [{}])
+
+
 REPORT = {
     "a.json": {"status": "updated", "generated": "t", "count": 3, "notes": ["n"]},
     "b.json": {"status": "kept", "generated": "t", "count": 9, "notes": []},
@@ -225,6 +264,18 @@ class TestCommandLine(unittest.TestCase):
                 cli.main(["build", "--site", self.tmp.name])
         with open(job_summary, encoding="utf-8") as f:
             self.assertIn("✓ a.json: updated, 3 items", f.read())
+
+    def test_check_gitlab(self):
+        for works, expected_code in ((True, 0), (False, 1)):
+            with self.subTest(works=works):
+                with mock.patch.object(
+                    cli.gitlab_harvest, "check", return_value=works
+                ) as check:
+                    code, build_files, download, _ = self.run_cli("check-gitlab")
+                self.assertEqual(code, expected_code)
+                check.assert_called_once_with()
+                build_files.assert_not_called()
+                download.assert_not_called()
 
     def test_fetch(self):
         code, _, download, _ = self.run_cli("fetch")

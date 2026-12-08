@@ -44,6 +44,14 @@ A WMS service that cannot be reached keeps its published layers for up to 30
 days.
 See [swiss_locator/remote_data](swiss_locator/remote_data).
 
+Some servers refuse the GitHub runners, which are in the United States (e.g.
+Zug, Winterthur). A pipeline of
+[gitlab.opencode.de](https://gitlab.opencode.de/oc000191479933/swisslocator_search_catalogue),
+whose runners are in Germany, harvests the same services an hour before, with
+[scripts/gitlab-ci.yml](scripts/gitlab-ci.yml): the nightly update takes from
+it the services it cannot reach, and fails when that pipeline failed or stopped
+running. See [scripts/gitlab_harvest.py](scripts/gitlab_harvest.py).
+
 When running the plugin from the sources (e.g. symlinked in the QGIS plugins
 folder), put the files in `swiss_locator/remote_data/bundled/` (git-ignored),
 then reload the plugin. The plugin uses them as long as they are fresher than

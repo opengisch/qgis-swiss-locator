@@ -37,10 +37,17 @@ class HarvestError(Exception):
         self.reason = reason
 
 
-def build(previous: dict | None = None, get_json=get_json, get=get) -> dict:
+def build(
+    previous: dict | None = None,
+    get_json=get_json,
+    get=get,
+    gitlab: dict | None = None,
+) -> dict:
     """Harvest the services.
 
     :param previous: the published data, to keep the layers of offline services
+    :param gitlab: the data harvested on GitLab, from Germany, for the services
+                   refusing GitHub, see scripts/gitlab_harvest.py
     """
     urls = service_urls(datasets(get_json))
     log.info("%d WMS services referenced by opendata.swiss", len(urls))
@@ -48,27 +55,41 @@ def build(previous: dict | None = None, get_json=get_json, get=get) -> dict:
         results = list(executor.map(lambda url: _try_harvest(url, get), urls))
 
     now = spec.utc_now()
-    published = _published_services(previous, now)
+    published = _recent_services(previous, now, "published")
+    harvested_on_gitlab = _recent_services(gitlab, now, "GitLab")
     services = {}
-    kept = 0
+    kept = from_gitlab = 0
     failures = Counter()
     for url, (service, reason) in zip(urls, results):
         if service is not None:
             service["harvested"] = now
         else:
-            # harvested from its lowercased URL if wrongly cased, see harvest()
-            service = published.get(url) or published.get(_with_lowercase_path(url))
+            # Only the services referenced by opendata.swiss, so GitLab cannot
+            #  add any. The latest harvest of the service wins, as GitLab may
+            #  have failed since the published one.
+            kept_service = _find(url, published)
+            gitlab_service = _find(url, harvested_on_gitlab)
+            service = max(
+                filter(None, (kept_service, gitlab_service)),
+                key=lambda s: s["harvested"],
+                default=None,
+            )
             if service is None:
                 failures[reason] += 1
                 continue
-            kept += 1
+            if service is kept_service:
+                kept += 1
+            else:
+                from_gitlab += 1
         # different URLs can lead to the same service, see harvest()
         services.setdefault(service["url"], service)
 
     summary.info(
-        "%d services: %d harvested, %d kept from the published version, %d failed",
+        "%d services: %d harvested, %d harvested on GitLab, "
+        "%d kept from the published version, %d failed",
         len(urls),
-        len(urls) - kept - sum(failures.values()),
+        len(urls) - from_gitlab - kept - sum(failures.values()),
+        from_gitlab,
         kept,
         sum(failures.values()),
     )
@@ -166,18 +187,53 @@ def _try_harvest(url: str, get) -> tuple[dict | None, str]:
         return None, f"unexpected error ({type(e).__name__})"
 
 
-def _published_services(previous: dict | None, now: str) -> dict[str, dict]:
-    """Return the published services harvested recently enough, by URL."""
+def _recent_services(data: dict | None, now: str, source: str) -> dict[str, dict]:
+    """Return the services of previously harvested data, by URL, harvested
+    recently enough.
+
+    :param source: where the data comes from, for the log
+    """
     services = {}
+    invalid = 0
     try:
-        for service in (previous or {}).get("services", []):
+        for service in (data or {}).get("services", []):
             harvested = datetime.strptime(service["harvested"], spec.TIMESTAMP_FORMAT)
-            if datetime.strptime(now, spec.TIMESTAMP_FORMAT) - harvested < MAX_OFFLINE:
+            if datetime.strptime(now, spec.TIMESTAMP_FORMAT) - harvested >= MAX_OFFLINE:
+                continue
+            if _is_valid(service):
                 services[service["url"]] = service
+            else:
+                invalid += 1
     except (AttributeError, KeyError, TypeError, ValueError) as e:
-        log.warning("ignoring the published services, they cannot be read: %r", e)
+        log.warning("ignoring the %s services, they cannot be read: %r", source, e)
         return {}
+    if invalid:
+        log.warning("ignoring %d invalid %s services", invalid, source)
     return services
+
+
+def _is_valid(service: dict) -> bool:
+    """Whether a service has the structure the plugin reads (spec), so that one
+    from elsewhere, i.e. GitLab, cannot make the whole file unreadable."""
+
+    def is_text(value):
+        return isinstance(value, str)
+
+    return (
+        is_text(service.get("url"))
+        and is_text(service.get("version"))
+        and is_text(service.get("title"))
+        and isinstance(service.get("layers"), list)
+        and all(
+            isinstance(layer, list) and len(layer) == 2 and all(map(is_text, layer))
+            for layer in service["layers"]
+        )
+    )
+
+
+def _find(url: str, services: dict[str, dict]) -> dict | None:
+    # harvested from its lowercase URL if wrongly cased, see harvest()
+    return services.get(url) or services.get(_with_lowercase_path(url))
 
 
 def _with_lowercase_path(url: str) -> str:

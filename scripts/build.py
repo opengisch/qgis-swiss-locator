@@ -7,6 +7,7 @@ from typing import Any
 
 from scripts import summary
 from scripts.datasets import DATASETS, Dataset
+from scripts.gitlab_harvest import harvested_data
 from scripts.published import published_document, write_document
 from swiss_locator.remote_data import spec
 
@@ -70,9 +71,12 @@ def build_files(
     return report
 
 
-def _generate(dataset: Dataset, published: dict | None) -> dict:
+def _generate(dataset: Dataset, published: dict | None, gitlab: Any = None) -> dict:
     previous = _data(published)
-    data = dataset.build(previous)
+    if dataset.gitlab:
+        data = dataset.build(previous, gitlab=gitlab)
+    else:
+        data = dataset.build(previous)
     size = dataset.count(data)
     published_size = _count(dataset, previous)
     if size == 0:
@@ -86,8 +90,9 @@ def _generate(dataset: Dataset, published: dict | None) -> dict:
 def _publishable_document(dataset: Dataset) -> tuple[dict, str]:
     """Return the document to publish and whether it was "updated" or "kept"."""
     published = published_document(dataset.file_name)
+    gitlab = harvested_data(dataset.file_name) if dataset.gitlab else None
     try:
-        return _generate(dataset, published), "updated"
+        return _generate(dataset, published, gitlab), "updated"
     except Exception as e:
         if published is None:
             raise DatasetError(f"{e}, and there is no published version to keep") from e

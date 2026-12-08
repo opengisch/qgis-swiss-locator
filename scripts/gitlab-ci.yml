@@ -1,0 +1,57 @@
+# Pipeline of https://gitlab.opencode.de/oc000191479933/swisslocator_search_catalogue,
+# whose runners are in Germany: it harvests the WMS services referenced by
+# opendata.swiss for the servers refusing the GitHub runners, which are in the
+# United States. See scripts/gitlab_harvest.py.
+#
+# The .gitlab-ci.yml of that project only includes this file:
+#
+#   include:
+#     - remote: https://raw.githubusercontent.com/opengisch/qgis-swiss-locator/main/scripts/gitlab-ci.yml
+#
+# and a pipeline schedule runs it every night at 01:30 UTC, an hour before the
+# update on GitHub (.github/workflows/update-data.yml), which takes the file of
+# the last successful harvest job and checks that the last scheduled pipeline
+# succeeded. A pipeline can also be run by hand (Build > Pipelines > Run).
+
+workflow:
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "schedule" || $CI_PIPELINE_SOURCE == "web"
+
+default:
+  # git, curl and the standard library are all the scripts need
+  image: python:3.12
+
+# Where the runner is, and whether the servers refusing GitHub answer it.
+# Informative: the harvest runs anyway.
+probe:
+  allow_failure: true
+  script:
+    - curl -sS https://ipinfo.io/json
+    - |
+      status=0
+      for url in \
+          "https://services.geo.zg.ch/ows/naturschutz" \
+          "https://stadtplan.winterthur.ch/wms/Baumpatenschaft" \
+          "https://gis.gict.ch/ows/emmen_admin/WMS_Emmen_all_pub"; do
+        code=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 60 \
+          -A "Mozilla/5.0 QGIS Swiss Geoportal Locator Filter" \
+          "$url?SERVICE=WMS&REQUEST=GetCapabilities" || true)
+        echo "$code $url"
+        [ "$code" = 200 ] || status=1
+      done
+      exit $status
+
+harvest:
+  timeout: 1h
+  script:
+    - src=$(mktemp -d)
+    - git clone --depth 1 https://github.com/opengisch/qgis-swiss-locator.git "$src"
+    - cd "$src"
+    - python -m scripts build --only opendata_swiss_wms_layers.json
+    - cp swiss_locator/remote_data/bundled/opendata_swiss_wms_layers.json "$CI_PROJECT_DIR/"
+  artifacts:
+    paths:
+      - opendata_swiss_wms_layers.json
+    # The file of the last successful job is kept regardless (project
+    # setting "Keep artifacts from most recent successful jobs")
+    expire_in: 30 days

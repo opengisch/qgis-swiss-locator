@@ -285,17 +285,108 @@ class TestOpendataSwissBuild(unittest.TestCase):
         )
         self.assertEqual(len(data["services"]), 1)
 
+    def test_refused_service_taken_from_gitlab(self):
+        gitlab = {
+            "services": [
+                published_service("https://refusing.ch/wms", age_days=0),
+                published_service("https://refusing.ch/old", age_days=60),
+                # not referenced by opendata.swiss
+                published_service("https://other.ch/wms", age_days=0),
+                # harvested on GitHub too
+                published_service("https://geo.zg.ch/wms", age_days=0),
+            ]
+        }
+        data = opendata_swiss.build(
+            None,
+            ckan(
+                "https://refusing.ch/wms",
+                "https://refusing.ch/old",
+                "https://geo.zg.ch/wms",
+            ),
+            servers("https://refusing.ch"),
+            gitlab=gitlab,
+        )
+        services = {s["url"]: s for s in data["services"]}
+        self.assertEqual(
+            sorted(services), ["https://geo.zg.ch/wms", "https://refusing.ch/wms"]
+        )
+        self.assertEqual(services["https://refusing.ch/wms"], gitlab["services"][0])
+        # the harvest on GitHub wins
+        self.assertEqual(len(services["https://geo.zg.ch/wms"]["layers"]), 3)
+
+    def test_latest_harvest_wins(self):
+        older = published_service("https://refusing.ch/wms", age_days=5)
+        newer = published_service("https://refusing.ch/wms", age_days=1)
+        newer["title"] = "Newer"
+        for published, on_gitlab in ((older, newer), (newer, older)):
+            with self.subTest(published=published["title"]):
+                data = opendata_swiss.build(
+                    {"services": [published]},
+                    ckan("https://refusing.ch/wms"),
+                    servers("https://refusing.ch"),
+                    gitlab={"services": [on_gitlab]},
+                )
+                self.assertEqual(data["services"], [newer])
+
+    def test_gitlab_service_found_by_lowercase_url(self):
+        gitlab = {"services": [published_service("https://refusing.ch/wms/wald", 0)]}
+        data = opendata_swiss.build(
+            None,
+            ckan("https://refusing.ch/wms/Wald"),
+            servers("https://refusing.ch"),
+            gitlab=gitlab,
+        )
+        self.assertEqual(data["services"], gitlab["services"])
+
+    def test_invalid_gitlab_service_is_ignored(self):
+        valid = published_service("https://refusing.ch/wms/a", 0)
+        invalid = [
+            published_service(f"https://refusing.ch/wms/{name}", 0)
+            for name in ("b", "c", "d")
+        ]
+        invalid[0]["layers"] = "not a list"
+        invalid[1]["layers"] = [["name", "title", "extra"]]
+        invalid[2]["title"] = None
+        with self.assertLogs(opendata_swiss.log, "WARNING") as logs:
+            data = opendata_swiss.build(
+                None,
+                ckan(*(s["url"] for s in [valid, *invalid])),
+                servers("https://refusing.ch"),
+                gitlab={"services": [valid, *invalid]},
+            )
+        self.assertEqual(data["services"], [valid])
+        self.assertIn("ignoring 3 invalid GitLab services", logs.output[0])
+
+    def test_unreadable_gitlab_data_is_ignored(self):
+        with self.assertLogs(opendata_swiss.log, "WARNING"):
+            data = opendata_swiss.build(
+                None,
+                ckan("https://geo.zg.ch/wms"),
+                servers(),
+                gitlab={"services": [{"url": "u"}]},
+            )
+        self.assertEqual(len(data["services"]), 1)
+
     def test_summary(self):
         with self.assertLogs(summary, "INFO") as logs:
             opendata_swiss.build(
-                None,
-                ckan("https://geo.zg.ch/wms", "https://down.ch/wms"),
-                servers("https://down.ch"),
+                {"services": [published_service("https://refusing.ch/wms/kept", 1)]},
+                ckan(
+                    "https://geo.zg.ch/wms",
+                    "https://refusing.ch/wms/gitlab",
+                    "https://refusing.ch/wms/kept",
+                    "https://down.ch/wms",
+                ),
+                servers("https://refusing.ch", "https://down.ch"),
+                gitlab={
+                    "services": [published_service("https://refusing.ch/wms/gitlab", 0)]
+                },
             )
         self.assertEqual(
             [record.getMessage() for record in logs.records],
             [
-                "2 services: 1 harvested, 0 kept from the published version, 1 failed",
+                "4 services: 1 harvested, 1 harvested on GitLab, "
+                "1 kept from the published version, 1 failed",
                 "  failed, unreachable: 1",
             ],
         )
