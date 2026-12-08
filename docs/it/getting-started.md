@@ -11,7 +11,7 @@ quello del geoportale: [geodienste.ch](downloads/geodienste.md) per i dati dei
 cantoni, [viageo.ch](downloads/viageo.md) per il Canton Vaud e i suoi comuni, e
 [Basilea Città](downloads/basel-stadt.md).
 geodienste.ch è selezionato per impostazione predefinita. Selezionare quelli
-desiderati e fare clic su **OK**, oppure su **Open Settings** per la
+desiderati e fare clic su **OK**, oppure su **Apri le impostazioni** per la
 [configurazione](configuration.md#in-the-plugin) del plugin, dove la scelta può
 essere modificata in seguito.
 

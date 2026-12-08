@@ -13,9 +13,10 @@ l'extension y est listée, avec son préfixe :
   n'en ont pas).
 
 Le téléchargement de données a une recherche par catalogue, avec le même
-préfixe : **Swiss Geoportal STAC file download**, plus
-**geodienste.ch STAC file download**, **viageo.ch STAC file download** et
-**Basel-Stadt STAC file download** pour les
+préfixe : **Téléchargement de fichiers STAC du géoportail suisse**, plus
+**Téléchargement de fichiers STAC de geodienste.ch**,
+**Téléchargement de fichiers STAC de viageo.ch** et
+**Téléchargement de fichiers STAC de Bâle-Ville** pour les
 [catalogues locaux choisis](#in-the-plugin).
 
 ![Les options du localisateur de QGIS](assets/screenshots/options-locator.png)
@@ -51,7 +52,7 @@ Chaque recherche, sauf les fonds de plan, a son onglet :
 :   Un jeu de données qui a plus de fichiers ouvre le panneau de filtre au lieu
     de les lister.
 
-**Local data catalogs** (téléchargement de données)
+**Catalogues de données locaux** (téléchargement de données)
 :   Les catalogues recherchés en plus de celui du géoportail : geodienste.ch,
     pour les données des cantons, viageo.ch, pour le canton de Vaud et ses
     communes, et Bâle-Ville. L'extension le demande à

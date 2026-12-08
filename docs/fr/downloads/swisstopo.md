@@ -61,7 +61,8 @@ Dans le panneau **Swiss Locator : Filtrer les fichiers à télécharger** :
    **Type de données**, la **Résolution [m]** et la **Date**. Les emprises des
    fichiers sont dessinées sur la carte.
 3. Choisissez les fichiers : cochez-les ou décochez-les dans la liste, ou tous
-   à la fois avec **Select all** ou **Deselect all**. Avec **Select on map**,
+   à la fois avec **Tout sélectionner** ou **Tout désélectionner**. Avec
+   **Sélectionner sur la carte**,
    cliquez sur une emprise pour sélectionner ou désélectionner ses fichiers,
    ou tracez un rectangle pour sélectionner les fichiers qu'il touche ; tenez
    ++ctrl++ enfoncée en le traçant pour les désélectionner.

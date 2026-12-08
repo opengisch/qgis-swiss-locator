@@ -12,9 +12,10 @@ elencata con il suo prefisso:
   ne hanno).
 
 Il download di dati ha una ricerca per catalogo, con lo stesso prefisso:
-**Swiss Geoportal STAC file download**, più
-**geodienste.ch STAC file download**, **viageo.ch STAC file download** e
-**Basel-Stadt STAC file download** per i
+**Download di file STAC del Geoportale svizzero**, più
+**Download di file STAC di geodienste.ch**,
+**Download di file STAC di viageo.ch** e
+**Download di file STAC di Basilea Città** per i
 [cataloghi locali scelti](#in-the-plugin).
 
 ![Le opzioni del localizzatore di QGIS](assets/screenshots/options-locator.png)
@@ -50,7 +51,7 @@ Ogni ricerca, tranne le mappe di base, ha la sua scheda:
 :   Un set di dati con un numero maggiore di file apre il pannello di filtro
     invece di elencarli.
 
-**Local data catalogs** (download di dati)
+**Cataloghi di dati locali** (download di dati)
 :   I cataloghi cercati oltre a quello del geoportale: geodienste.ch, per i
     dati dei cantoni, viageo.ch, per il Canton Vaud e i suoi comuni, e Basilea
     Città. Il plugin lo chiede al primo avvio;

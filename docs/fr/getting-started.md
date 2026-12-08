@@ -12,8 +12,9 @@ rechercher, en plus de celui du géoportail :
 [viageo.ch](downloads/viageo.md) pour le canton de Vaud et ses communes, et
 [Bâle-Ville](downloads/basel-stadt.md).
 geodienste.ch est coché par défaut.
-Cochez ceux qu'il vous faut et cliquez sur **OK**, ou sur **Open Settings** pour
-la [configuration](configuration.md#in-the-plugin) de l'extension, où le choix
+Cochez ceux qu'il vous faut et cliquez sur **OK**, ou sur
+**Ouvrir les paramètres** pour la
+[configuration](configuration.md#in-the-plugin) de l'extension, où le choix
 peut être modifié par la suite.
 
 ## Rechercher
