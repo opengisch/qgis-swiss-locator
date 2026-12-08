@@ -74,5 +74,11 @@ Dans le panneau **Swiss Locator : Filtrer les fichiers à télécharger** :
 
 ![Les fichiers de swissALTI3D autour de Lausanne, ceux du lac désélectionnés](../assets/screenshots/downloads-filter.png)
 
+Sans le panneau : faites un clic droit sur le résultat et choisissez le format,
+par exemple **Download the GeoTIFF 0.5 m files in the map extent**. Les
+fichiers de ce format couvrant la vue de la carte sont téléchargés, le dernier
+relevé de chaque tuile seulement. Au-delà de 20 fichiers, le plugin demande
+d'abord.
+
 Le nombre de fichiers listés directement dans la barre de localisation peut
 être défini dans la [configuration](../configuration.md).

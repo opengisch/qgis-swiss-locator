@@ -19,6 +19,10 @@ cantone. Non tutti i cantoni pubblicano tutti i set di dati, e alcuni forniscono
 i loro solo con un login su geodienste.ch, come la misurazione ufficiale di
 Lucerna o di Vaud: il loro download non riesce.
 
+Un clic destro sul risultato scarica i file di un formato per i cantoni della
+vista della mappa, senza il pannello: **Download the GeoPackage files in the
+map extent**.
+
 ![I piani di utilizzazione dei cantoni attorno a Berna, in GeoPackage](../assets/screenshots/downloads-geodienste.png)
 
 Scegliere il formato sotto **Tipo di file**:

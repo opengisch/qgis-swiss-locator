@@ -72,5 +72,10 @@ Nel pannello **Swiss Locator: Filtra i file da scaricare**:
 
 ![I file di swissALTI3D intorno a Losanna, quelli nel lago deselezionati](../assets/screenshots/downloads-filter.png)
 
+Senza il pannello: fare clic destro sul risultato e scegliere il formato, ad
+esempio **Download the GeoTIFF 0.5 m files in the map extent**. I file di quel
+formato che coprono la vista della mappa vengono scaricati, solo l'ultimo
+rilievo di ogni tessera. Oltre 20 file, il plugin chiede prima.
+
 Il numero di file elencati direttamente nella barra di localizzazione può essere
 impostato nella [configurazione](../configuration.md).

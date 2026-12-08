@@ -30,9 +30,14 @@ from qgis._core import QgsStacExtent
 from qgis.PyQt.QtCore import QUrl, QUrlQuery
 from qgis.PyQt.QtNetwork import QNetworkRequest
 from qgis.core import (
+    QgsBox3D,
+    QgsCoordinateReferenceSystem,
     QgsFeedback,
     QgsLocator,
     QgsLocatorContext,
+    QgsLocatorResult,
+    QgsRectangle,
+    QgsStacAsset,
     QgsStacCollection,
 )
 from qgis.testing import start_app, unittest
@@ -44,9 +49,14 @@ from swiss_locator.core.filters.map_geo_admin_stac import (
     collections_to_searchable_strings,
 )
 from swiss_locator.core.filters import swiss_locator_filter_stac
+from swiss_locator.core.filters.swiss_locator_filter import (
+    result_from_data as locator_result_data,
+)
 from swiss_locator.core.filters.swiss_locator_filter_stac import (
     CatalogState,
     SwissLocatorFilterSTAC,
+    format_name,
+    most_recent_per_place,
 )
 from swiss_locator.core.results import STACResult, result_from_data
 from swiss_locator.swissgeodownloader.api.catalogs import (
@@ -55,9 +65,27 @@ from swiss_locator.swissgeodownloader.api.catalogs import (
     ApiViageo,
 )
 from swiss_locator.swissgeodownloader.api.datageoadmin import ApiDataGeoAdmin
-from swiss_locator.swissgeodownloader.api.response_objects import SgdStacCollection
+from swiss_locator.swissgeodownloader.api.response_objects import (
+    SgdAsset,
+    SgdStacCollection,
+)
 
 start_app()
+
+GPKG = "application/geopackage+sqlite3"
+SHP = "application/vnd.shp"
+
+
+def sgd_asset(name, media_type, bbox, datetime, size=None) -> SgdAsset:
+    """A file of a file list, as ApiStacCatalog._processItems() makes it"""
+    asset = SgdAsset(
+        name, QgsStacAsset(f"https://example.com/{name}", "", "", media_type, [])
+    )
+    asset.setBbox(QgsBox3D(bbox[0], bbox[1], 0, bbox[2], bbox[3], 0))
+    asset.setTimestamp(datetime)
+    if size:
+        asset.properties["file:size"] = size
+    return asset
 
 
 class TestLocatorFilterSTAC(unittest.TestCase):
@@ -389,6 +417,253 @@ class TestLocatorFilterSTAC(unittest.TestCase):
             _filter.files_downloaded([asset], ["other.zip"], False)
         add.assert_called_once_with(asset)
         self.assertEqual(messages, ["Unable to download file other.zip"])
+
+    @staticmethod
+    def _geodienste_items(count: int) -> list[dict]:
+        """Items as geodienste.ch publishes them: a canton each, every format
+        zipped under application/zip, and the INTERLIS transfer"""
+        url = "https://geodienste.ch/downloads"
+        items = []
+        for i in range(count):
+            name = f"wildruhezonen_v2_1_{i}"
+            items.append(
+                {
+                    "collection": "wildruhezonen",
+                    "id": f"wildruhezonen_v2_1-{i}",
+                    "assets": {
+                        "interlis": {
+                            "href": f"{url}/interlis/{i}/{name}_lv95.zip",
+                            "type": "application/zip",
+                        },
+                        "transfer.xtf": {
+                            "href": f"{url}/interlis/{i}/transfer.xtf",
+                            "type": "application/interlis+xml",
+                        },
+                        "geopackage_zip": {
+                            "href": f"{url}/geopackage/{i}/{name}_gpkg_lv95.zip",
+                            "type": "application/zip",
+                        },
+                        "shapefile_zip": {
+                            "href": f"{url}/shapefile/{i}/{name}_shp_lv95.zip",
+                            "type": "application/zip",
+                        },
+                        "csv_zip": {
+                            "href": f"{url}/csv/{i}/{name}_csv_lv95.zip",
+                            "type": "application/zip",
+                        },
+                    },
+                }
+            )
+        return items
+
+    @staticmethod
+    def _results(_filter, items) -> list[tuple]:
+        """Display string, actions and STAC result of each result"""
+        results = []
+        _filter.resultFetched.connect(
+            lambda r: results.append(
+                (
+                    r.displayString,
+                    [(action.id, action.text) for action in r.actions],
+                    locator_result_data(r),
+                )
+            )
+        )
+        _filter.handle_content(json.dumps({"features": items}), None)
+        return results
+
+    def test_collection_downloads_a_format_in_the_map_extent(self):
+        """The right-click menu of a collection with too many files for the
+        locator downloads those of a format in the map extent"""
+        ((display, actions, result),) = self._results(
+            self._make_geodienste_filter(), self._geodienste_items(27)
+        )
+        self.assertEqual(display, "open filter dialog to choose files")
+        self.assertEqual(
+            actions,
+            [
+                (1, "Download the INTERLIS files in the map extent"),
+                (2, "Download the INTERLIS XTF files in the map extent"),
+                (3, "Download the GeoPackage files in the map extent"),
+                (4, "Download the Shapefile files in the map extent"),
+                (5, "Download the CSV files in the map extent"),
+            ],
+        )
+        self.assertEqual(result.formats[2], ["GeoPackage", "", ""])
+        # Through the result kept by the locator
+        self.assertEqual(
+            result_from_data(result.as_definition()).formats, result.formats
+        )
+
+    def test_formats_of_each_resolution(self):
+        """e.g. SWISSIMAGE, in 10 cm and in 2 m"""
+        _filter = self._make_filter()
+        limit = _filter.settings.filters[_filter.type.value][
+            "limit_files_per_result"
+        ].value()
+        items = [
+            {
+                "collection": "ch.swisstopo.swissalti3d",
+                "assets": {
+                    f"tile_{i}_{gsd}.tif": {
+                        "type": "image/tiff; application=geotiff",
+                        "href": f"https://example.com/tile_{i}_{gsd}.tif",
+                        "gsd": gsd,
+                    }
+                    for gsd in (0.1, 2.0)
+                },
+            }
+            for i in range(limit + 1)
+        ]
+        ((_, actions, _),) = self._results(_filter, items)
+        self.assertEqual(
+            [text for _, text in actions],
+            [
+                "Download the GeoTIFF 0.1 m files in the map extent",
+                "Download the GeoTIFF 2.0 m files in the map extent",
+            ],
+        )
+
+    def test_format_names(self):
+        self.assertEqual(
+            [
+                format_name(media_type)
+                for media_type in (
+                    "application/x.geopackage+zip",
+                    "application/x.shapefile+zip",
+                    "application/vnd.laszip+copc",
+                    "image/tiff; application=geotiff; profile=cloud-optimized",
+                    "application/x.ascii-xyz+zip",
+                    "application/zip",
+                    None,
+                )
+            ],
+            ["GeoPackage", "Shapefile", "COPC", "COG", "XYZ", "zip", "?"],
+        )
+
+    def test_most_recent_per_place(self):
+        """The last survey of each tile, those of the same date all kept"""
+        tile_a = (7.0, 46.0, 7.01, 46.01)
+        tile_b = (7.01, 46.0, 7.02, 46.01)
+        files = [
+            sgd_asset("a_2019.tif", "image/tiff", tile_a, "2019-01-01T00:00:00Z"),
+            sgd_asset("a_2023.tif", "image/tiff", tile_a, "2023-01-01T00:00:00Z"),
+            sgd_asset("a_2021.tif", "image/tiff", tile_a, "2021-01-01T00:00:00Z"),
+            sgd_asset("b_2023.tif", "image/tiff", tile_b, "2023-01-01T00:00:00Z"),
+            sgd_asset("b_2023_bis.tif", "image/tiff", tile_b, "2023-01-01T00:00:00Z"),
+        ]
+        self.assertEqual(
+            [f.id for f in most_recent_per_place(files)],
+            ["a_2023.tif", "b_2023.tif", "b_2023_bis.tif"],
+        )
+
+    def _wildruhezonen(self, formats=None) -> STACResult:
+        return STACResult(
+            "wildruhezonen", "Wildruhezonen", "", "", "", "", formats=formats
+        )
+
+    def _received(self, _filter, files, asset_format, folder="/tmp/downloads"):
+        """The file list of the map extent received: return the files
+        downloaded, None if not"""
+        task = mock.Mock(output={"files": files})
+        with (
+            mock.patch.object(
+                swiss_locator_filter_stac, "get_save_location", return_value=folder
+            ),
+            mock.patch.object(_filter, "download_files") as download_files,
+        ):
+            _filter.files_in_extent_received(task, self._wildruhezonen(), asset_format)
+        if not download_files.called:
+            return None
+        files, chosen_folder, title = download_files.call_args[0]
+        self.assertEqual((chosen_folder, title), (folder, "Wildruhezonen"))
+        return [file.id for file in files]
+
+    def test_files_of_the_format_in_the_map_extent(self):
+        _filter = self._make_geodienste_filter()
+        ag = (7.7, 47.1, 8.4, 47.6)
+        bs = (7.55, 47.52, 7.69, 47.6)
+        files = [
+            sgd_asset("AG_gpkg.zip", GPKG, ag, "2026-12-07T03:20:47Z"),
+            sgd_asset("AG_shp.zip", SHP, ag, "2026-12-07T03:20:47Z"),
+            sgd_asset("BS_old_gpkg.zip", GPKG, bs, "2025-01-01T00:00:00Z"),
+            sgd_asset("BS_gpkg.zip", GPKG, bs, "2026-12-07T03:20:56Z"),
+        ]
+        self.assertEqual(
+            self._received(_filter, files, ["GeoPackage", "", ""]),
+            ["AG_gpkg.zip", "BS_gpkg.zip"],
+        )
+
+    def test_no_files_in_the_map_extent(self):
+        _filter = self._make_geodienste_filter()
+        messages = []
+        _filter.message_emitted.connect(lambda *args: messages.append(args[1]))
+        self.assertIsNone(self._received(_filter, [], ["GeoPackage", "", ""]))
+        self.assertEqual(
+            messages, ["No GeoPackage files of Wildruhezonen in the map extent"]
+        )
+
+    def test_many_files_confirmed_first(self):
+        _filter = self._make_geodienste_filter()
+        files = [
+            sgd_asset(
+                f"{i}_gpkg.zip",
+                GPKG,
+                (7 + i, 47, 7.5 + i, 47.5),
+                "2026-12-07T00:00:00Z",
+                1024,
+            )
+            for i in range(_filter.CONFIRM_FILE_COUNT + 1)
+        ]
+        for answer, downloaded in (
+            (swiss_locator_filter_stac.QMessageBox.StandardButton.No, False),
+            (swiss_locator_filter_stac.QMessageBox.StandardButton.Yes, True),
+        ):
+            with mock.patch.object(
+                swiss_locator_filter_stac.QMessageBox, "question", return_value=answer
+            ) as question:
+                result = self._received(_filter, files, ["GeoPackage", "", ""])
+            self.assertEqual(result is not None, downloaded)
+            self.assertEqual(
+                question.call_args[0][2],
+                "Download 21 GeoPackage files of Wildruhezonen? About 21.0 KB.",
+            )
+
+    def test_action_downloads_its_format(self):
+        _filter = self._make_geodienste_filter()
+        result = QgsLocatorResult()
+        result.filter = _filter
+        result.userData = self._wildruhezonen(
+            [["CSV", "", ""], ["GeoPackage", "", ""]]
+        ).as_definition()
+        with mock.patch.object(_filter, "download_in_extent") as download_in_extent:
+            for action_id in (0, 2, 3):
+                _filter.triggerResultFromAction(result, action_id)
+        download_in_extent.assert_called_once()
+        self.assertEqual(download_in_extent.call_args[0][1], ["GeoPackage", "", ""])
+
+    def test_files_requested_in_the_map_extent(self):
+        """In WGS84, whatever the CRS of the map"""
+        _filter = self._make_geodienste_filter()
+        canvas = _filter.map_canvas
+        canvas.setDestinationCrs(QgsCoordinateReferenceSystem("EPSG:2056"))
+        canvas.setExtent(QgsRectangle(2605000, 1262000, 2615000, 1270000))
+        with (
+            mock.patch.object(swiss_locator_filter_stac, "GetFileListTask") as task,
+            mock.patch.object(swiss_locator_filter_stac, "QgsApplication"),
+        ):
+            _filter.download_in_extent(self._wildruhezonen(), ["GeoPackage", "", ""])
+        kwargs = task.call_args[1]
+        self.assertEqual(kwargs["collectionId"], "wildruhezonen")
+        visible = canvas.mapSettings().visibleExtent()
+        self.assertTrue(
+            visible.contains(QgsRectangle(2605000, 1262000, 2615000, 1270000))
+        )
+        x_min, y_min, x_max, y_max = kwargs["bbox"]
+        # The visible extent, around Basel
+        self.assertTrue(x_min < 7.59 < x_max and y_min < 47.56 < y_max, kwargs["bbox"])
+        self.assertLess(x_max - x_min, 0.5)
+        self.assertEqual(len(_filter.file_list_tasks), 1)
 
     def test_local_search_no_match(self):
         """Unmatched terms should return an empty list."""

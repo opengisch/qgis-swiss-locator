@@ -19,6 +19,10 @@ Nicht jeder Kanton veröffentlicht jeden Datensatz, und manche geben ihre nur mi
 einem Login auf geodienste.ch ab, etwa die amtliche Vermessung von Luzern oder
 der Waadt: Ihr Download schlägt fehl.
 
+Ein Rechtsklick auf das Ergebnis lädt die Dateien eines Formats für die Kantone
+der Kartenansicht herunter, ohne das Panel: **Download the GeoPackage files in
+the map extent**.
+
 ![Die Nutzungsplanung der Kantone um Bern, als GeoPackage](../assets/screenshots/downloads-geodienste.png)
 
 Wählen Sie das Format unter **Dateityp**:

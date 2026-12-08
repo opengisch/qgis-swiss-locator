@@ -66,5 +66,10 @@ In the panel **Swiss Locator: Filter files to download**:
 
 ![The files of swissALTI3D around Lausanne, those in the lake deselected](../assets/screenshots/downloads-filter.png)
 
+Without the panel: right-click the result and choose the format, such as
+**Download the GeoTIFF 0.5 m files in the map extent**. The files of that
+format covering the map view are downloaded, the last survey of each tile only.
+Over 20 files, the plugin asks first.
+
 The number of files listed directly in the locator bar can be set in the
 [configuration](../configuration.md).

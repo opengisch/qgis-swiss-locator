@@ -1,3 +1,5 @@
+import re
+
 from swiss_locator.core.constants import (
     BASEL_STADT_STAC_URL,
     GEODIENSTE_STAC_URL,
@@ -56,6 +58,16 @@ class ApiGeodienste(ApiStacCatalog):
         if mediaType == "application/zip":
             return self.ZIP_MEDIA_TYPES.get(assetId, mediaType)
         return mediaType
+
+    def fileName(self, collectionId: str, itemId: str, assetId: str, href: str) -> str:
+        # The INTERLIS transfer of each canton has the same name, e.g.
+        #  fpds2_cf8ad612.xtf: name it after the item, as the zip files are,
+        #  e.g. fixpunkte_v1_1_AG_fpds2_cf8ad612.xtf
+        name = super().fileName(collectionId, itemId, assetId, href)
+        canton = itemId.rpartition("-")[2]
+        if canton and canton not in re.split(r"[_.-]", name):
+            return f"{itemId.replace('-', '_')}_{name}"
+        return name
 
 
 # The STAC catalogs whose files can be searched, downloaded and streamed

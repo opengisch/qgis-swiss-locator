@@ -19,6 +19,10 @@ every canton publishes every dataset, and some give theirs only with a login on
 geodienste.ch, such as the official survey of Lucerne or Vaud: their download
 fails.
 
+Right-click the result to download the files of one format for the cantons of
+the map view, without the panel: **Download the GeoPackage files in the map
+extent**.
+
 ![The zoning plans of the cantons around Bern, as GeoPackage](../assets/screenshots/downloads-geodienste.png)
 
 Choose the format under **file type**:
