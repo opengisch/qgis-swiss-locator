@@ -50,6 +50,22 @@ jobs:
         with:
           path: docs/site
 
+  # The harvest on GitLab, from Germany, completes the data with the servers
+  # refusing GitHub (see scripts/gitlab_harvest.py). Checked in its own job:
+  # when it failed, the run fails without holding back the deployment.
+  check-gitlab:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+
+      - name: Check the harvest on GitLab
+        run: python -m scripts check-gitlab
+
   deploy:
     needs: build
     runs-on: ubuntu-latest

@@ -9,6 +9,8 @@ Data files used by the plugin, run from the repository root:
   python -m scripts fetch --site _site   download the published ones into the
                                          GitHub Pages site, to publish them
                                          again with the documentation (CI)
+  python -m scripts check-gitlab         check the harvest on GitLab, from
+                                         Germany (CI), see gitlab_harvest.py
 
 In the plugin sources, they go to swiss_locator/remote_data/bundled/, which is
 git-ignored. The plugin uses them when they are fresher than its cache.
@@ -19,6 +21,7 @@ import logging
 import os
 import sys
 
+from scripts import gitlab_harvest
 from scripts.build import build_files
 from scripts.datasets import DATASETS
 from scripts.published import download
@@ -77,9 +80,16 @@ def main(argv=None) -> int:
         "in this folder",
     )
 
+    commands.add_parser(
+        "check-gitlab",
+        help="check that the harvest on GitLab ran successfully last night",
+    )
+
     args = parser.parse_args(argv)
     _setup_logging()
 
+    if args.command == "check-gitlab":
+        return 0 if gitlab_harvest.check() else 1
     if args.command == "fetch":
         if args.site:
             destination = os.path.join(args.site, spec.DATA_PATH)
