@@ -137,6 +137,16 @@
     </message>
     <message>
         <location filename="../ui/config.ui"/>
+        <source>Stream the raster files of the map extent as a single layer (virtual raster)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../ui/config.ui"/>
+        <source>Save it next to the project without asking, once the project is saved</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../ui/config.ui"/>
         <source>Local data catalogs</source>
         <translation>Catalogues de données locaux</translation>
     </message>
@@ -743,13 +753,18 @@ Plus d'informations :
     </message>
     <message>
         <location filename="../core/filters/swiss_locator_filter_stac.py"/>
-        <source>open filter dialog to choose files</source>
-        <translation>ouvrir la fenêtre de filtre pour choisir les fichiers</translation>
+        <source>Stream the {} files in the map extent</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <location filename="../core/filters/swiss_locator_filter_stac.py"/>
         <source>Download the {} files in the map extent</source>
         <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../core/filters/swiss_locator_filter_stac.py"/>
+        <source>open filter dialog to choose files</source>
+        <translation>ouvrir la fenêtre de filtre pour choisir les fichiers</translation>
     </message>
     <message>
         <location filename="../core/filters/swiss_locator_filter_stac.py"/>
@@ -803,6 +818,66 @@ Plus d'informations :
     </message>
     <message>
         <location filename="../core/filters/swiss_locator_filter_stac.py"/>
+        <source>Stream {} {} files of {} as a single layer?</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../core/filters/swiss_locator_filter_stac.py"/>
+        <source>Stream {} {} files of {}, a layer each?</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../core/filters/swiss_locator_filter_stac.py"/>
+        <source>{} is already in the project</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../core/filters/swiss_locator_filter_stac.py"/>
+        <source>Opening the {} {} files of {}</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../core/filters/swiss_locator_filter_stac.py"/>
+        <source>Save the virtual raster of the {} files</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../core/filters/swiss_locator_filter_stac.py"/>
+        <source>Virtual rasters (*.vrt)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../core/filters/swiss_locator_filter_stac.py"/>
+        <source>Streaming {} files as a single layer: {}</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../core/filters/swiss_locator_filter_stac.py"/>
+        <source>Unable to open {}</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../core/filters/swiss_locator_filter_stac.py"/>
+        <source>Unable to stream the files of {}: {}</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../core/filters/swiss_locator_filter_stac.py"/>
+        <source>Streaming {} files of {}</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../core/filters/swiss_locator_filter_stac.py"/>
+        <source>The files of {} are already in the project</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../core/filters/swiss_locator_filter_stac.py"/>
+        <source>Unable to stream the files of {}</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../core/filters/swiss_locator_filter_stac.py"/>
         <source>Added file {} to QGIS</source>
         <translation>la couche {} a été ajoutée à la carte</translation>
     </message>
@@ -851,6 +926,19 @@ Plus d'informations :
         <location filename="../core/filters/swiss_locator_filter_wmts.py"/>
         <source>Swiss Geoportal WMTS Layers</source>
         <translation>Couches WMTS du géoportail suisse</translation>
+    </message>
+</context>
+<context>
+    <name>VirtualRasterTask</name>
+    <message>
+        <location filename="../swissgeodownloader/utils/virtual_raster_task.py"/>
+        <source>Unable to open the files</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../swissgeodownloader/utils/virtual_raster_task.py"/>
+        <source>Unable to open {}</source>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
