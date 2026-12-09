@@ -51,6 +51,11 @@ Jede Suche, ausser den Basiskarten, hat ihren eigenen Reiter:
 :   Ein Datensatz mit mehr Dateien öffnet das Filterfenster, statt sie
     aufzulisten.
 
+**Stream the raster files of the map extent as a single layer (virtual raster)** (Daten herunterladen)
+:   Die Raster, die über das Rechtsklick-Menü eines Datensatzes gestreamt
+    werden, bilden einen einzigen Layer, ein virtuelles Raster. Ohne Haken ist
+    jede Datei ein eigener Layer. Standardmässig angehakt.
+
 **Lokale Datenkataloge** (Daten herunterladen)
 :   Die Kataloge, die zusätzlich zu jenem des Geoportals durchsucht werden:
     geodienste.ch für die Daten der Kantone, viageo.ch für den Kanton Waadt

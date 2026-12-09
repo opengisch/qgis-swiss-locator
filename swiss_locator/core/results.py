@@ -215,6 +215,7 @@ class STACResult(ResultBase):
         coordsys: str = "",
         formats: list[list[str]] | None = None,
         catalog_id: str = "",
+        stream_formats: list[list[str]] | None = None,
     ):
         self.collection_id = collection_id
         self.collection_name = collection_name
@@ -232,6 +233,8 @@ class STACResult(ResultBase):
         #  downloaded at once
         self.formats = formats or []
         self.catalog_id = catalog_id
+        # Of a collection: those of its formats whose files can be streamed
+        self.stream_formats = stream_formats or []
 
     def as_definition(self):
         definition = {
@@ -246,6 +249,7 @@ class STACResult(ResultBase):
             "coordsys": self.coordsys,
             "formats": self.formats,
             "catalog_id": self.catalog_id,
+            "stream_formats": self.stream_formats,
         }
         return json.dumps(definition)
 
@@ -262,6 +266,7 @@ class STACResult(ResultBase):
             dict_data.get("coordsys", ""),
             dict_data.get("formats", []),
             dict_data.get("catalog_id", ""),
+            dict_data.get("stream_formats", []),
         )
 
     # For Swiss Geo Downloader compatibility: where it comes from, which

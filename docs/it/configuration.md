@@ -51,6 +51,11 @@ Ogni ricerca, tranne le mappe di base, ha la sua scheda:
 :   Un set di dati con un numero maggiore di file apre il pannello di filtro
     invece di elencarli.
 
+**Stream the raster files of the map extent as a single layer (virtual raster)** (download di dati)
+:   I raster trasmessi in streaming dal menu del clic destro di un set di dati
+    formano un unico layer, un raster virtuale. Se non selezionata, ogni file
+    è un layer a sé. Selezionata per impostazione predefinita.
+
 **Cataloghi di dati locali** (download di dati)
 :   I cataloghi cercati oltre a quello del geoportale: geodienste.ch, per i
     dati dei cantoni, viageo.ch, per il Canton Vaud e i suoi comuni, e Basilea

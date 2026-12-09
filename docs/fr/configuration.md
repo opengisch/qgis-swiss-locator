@@ -52,6 +52,11 @@ Chaque recherche, sauf les fonds de plan, a son onglet :
 :   Un jeu de données qui a plus de fichiers ouvre le panneau de filtre au lieu
     de les lister.
 
+**Stream the raster files of the map extent as a single layer (virtual raster)** (téléchargement de données)
+:   Les rasters diffusés depuis le menu du clic droit d'un jeu de données
+    forment une seule couche, un raster virtuel. Décochée, chaque fichier est
+    une couche. Cochée par défaut.
+
 **Catalogues de données locaux** (téléchargement de données)
 :   Les catalogues recherchés en plus de celui du géoportail : geodienste.ch,
     pour les données des cantons, viageo.ch, pour le canton de Vaud et ses

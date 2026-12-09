@@ -147,6 +147,14 @@ class ConfigDialog(QDialog, DialogUi):
                 self.settings.filters[filter_type.value]["limit_files_per_result"],
             )
             self.wrappers.append(sbw_stac)
+        self.wrappers.append(
+            QgsSettingsBoolCheckBoxWrapper(
+                self.stac_stream_as_virtual_raster,
+                self.settings.filters[FilterType.STAC.value][
+                    "stream_as_virtual_raster"
+                ],
+            )
+        )
 
         self.local_catalogs = LocalCatalogsWidget(self.stac_local_catalogs_group)
         self.local_catalogs.set_catalog_ids(self.settings.stac_local_catalogs.value())

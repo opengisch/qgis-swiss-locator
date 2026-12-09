@@ -49,6 +49,11 @@ Each search, but the base maps, has its tab:
 **Maximum number of files per result** (downloading data)
 :   A dataset with more files than this opens the filter panel instead.
 
+**Stream the raster files of the map extent as a single layer (virtual raster)** (downloading data)
+:   The rasters streamed from the right-click menu of a dataset come as a
+    single layer, a virtual raster. Unchecked, each file is a layer of its
+    own. Checked by default.
+
 **Local data catalogs** (downloading data)
 :   The catalogues searched on top of that of the geoportal: geodienste.ch, for
     the data of the cantons, viageo.ch, for the canton of Vaud and its

@@ -73,10 +73,20 @@ Im Bedienfeld **Swiss Locator: Filtere Dateien für den Download**:
 ![Die Dateien von swissALTI3D um Lausanne, die im See abgewählt](../assets/screenshots/downloads-filter.png)
 
 Ohne das Panel: Klicken Sie mit der rechten Maustaste auf das Ergebnis und
-wählen Sie das Format, zum Beispiel **Download the GeoTIFF 0.5 m files in the
+wählen Sie das Format, zum Beispiel **Download the COG 0.5 m files in the
 map extent**. Die Dateien dieses Formats in der Kartenansicht werden
 heruntergeladen, von jeder Kachel nur die letzte Erhebung. Bei mehr als 20
 Dateien fragt das Plugin zuerst nach.
+
+Dateien, die QGIS über das Netz liest, wie die Cloud-optimierten GeoTIFF (COG)
+von swissALTI3D, lassen sich stattdessen streamen:
+**Stream the COG 0.5 m files in the map extent** fügt sie hinzu, ohne sie
+herunterzuladen. Die Raster bilden einen einzigen Layer, ein virtuelles Raster
+(VRT) ihrer Adressen, gespeichert im Ordner des QGIS-Profils, wo ein
+gespeichertes Projekt es wiederfindet. Bei mehr als 200 Dateien fragt das
+Plugin zuerst nach. In der [Konfiguration](../configuration.md) kann
+stattdessen jede Datei ein eigener Layer sein; bei mehr als 20 Dateien fragt
+das Plugin dann zuerst nach.
 
 Wie viele Dateien direkt in der Suchleiste aufgelistet werden, lässt sich in
 der [Konfiguration](../configuration.md) einstellen.
