@@ -84,8 +84,10 @@ Les fichiers que QGIS lit par le réseau, comme les GeoTIFF optimisés pour le
 cloud (COG) de swissALTI3D, peuvent être diffusés à la place :
 **Stream the COG 0.5 m files in the map extent** les ajoute sans les
 télécharger. Les rasters forment une seule couche, un raster virtuel (VRT) de
-leurs adresses, enregistré dans le dossier du profil QGIS, où un projet
-enregistré le retrouve. Au-delà de 200 fichiers, le plugin demande d'abord.
+leurs adresses : un petit fichier, enregistré dans un dossier
+`virtual_rasters` à côté du projet, pour que le projet le retrouve, aussi sur
+un autre ordinateur. Si le projet n'est pas encore enregistré, le plugin
+demande où l'enregistrer. Au-delà de 200 fichiers, le plugin demande d'abord.
 Dans la [configuration](../configuration.md), chaque fichier peut plutôt être
 une couche ; au-delà de 20 fichiers, le plugin demande alors d'abord.
 

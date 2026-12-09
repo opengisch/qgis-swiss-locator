@@ -56,6 +56,11 @@ Jede Suche, ausser den Basiskarten, hat ihren eigenen Reiter:
     werden, bilden einen einzigen Layer, ein virtuelles Raster. Ohne Haken ist
     jede Datei ein eigener Layer. Standardmässig angehakt.
 
+**Save it next to the project without asking, once the project is saved** (Daten herunterladen)
+:   Das virtuelle Raster kommt in einen Ordner `virtual_rasters` neben dem
+    Projekt. Ohne Haken, oder solange das Projekt nicht gespeichert ist, fragt
+    das Plugin, wo es gespeichert werden soll. Standardmässig angehakt.
+
 **Lokale Datenkataloge** (Daten herunterladen)
 :   Die Kataloge, die zusätzlich zu jenem des Geoportals durchsucht werden:
     geodienste.ch für die Daten der Kantone, viageo.ch für den Kanton Waadt

@@ -74,9 +74,10 @@ Over 20 files, the plugin asks first.
 Files that QGIS reads over the network, such as the cloud-optimized GeoTIFFs
 (COG) of swissALTI3D, can be streamed instead: **Stream the COG 0.5 m files in
 the map extent** adds them without downloading them. The rasters come as a
-single layer, a virtual raster (VRT) of their addresses, saved in the folder of
-the QGIS profile, where a saved project finds it again. Over 200 files, the
-plugin asks first. In the [configuration](../configuration.md), each file can
+single layer, a virtual raster (VRT) of their addresses: a small file, saved in
+a `virtual_rasters` folder next to the project, so that the project finds it
+again, also on another computer. When the project is not saved yet, the plugin
+asks where to save it. Over 200 files, the plugin asks first. In the [configuration](../configuration.md), each file can
 be a layer of its own instead; over 20 files, the plugin then asks first.
 
 The number of files listed directly in the locator bar can be set in the

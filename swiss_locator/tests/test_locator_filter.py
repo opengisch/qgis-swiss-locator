@@ -72,7 +72,7 @@ from swiss_locator.swissgeodownloader.api.response_objects import (
     SgdStacCollection,
 )
 from swiss_locator.swissgeodownloader.utils.virtual_raster_task import (
-    virtual_raster_path,
+    virtual_raster_file_name,
 )
 
 start_app()
@@ -803,20 +803,39 @@ class TestLocatorFilterSTAC(unittest.TestCase):
             ["a_2023.tif", "b_2023.tif"],
         )
 
-    def _stream(self, files, as_virtual_raster=True, answer=None, layers=()):
-        """Stream the files of swissALTI3D, the project holding these layers:
+    def _stream(
+        self,
+        files,
+        as_virtual_raster=True,
+        answer=None,
+        layers=(),
+        project_dir=None,
+        next_to_project=True,
+        saved_as="",
+    ):
+        """Stream the files of swissALTI3D, the project saved in project_dir
+        (a temporary folder by default, "" if not saved) and holding these
+        layers, the virtual raster saved as chosen in the dialog if asked:
         return the virtual raster task, the creation of a layer per file and
         the question asked, mocked"""
         _filter = self._make_filter()
-        setting = _filter.settings.filters[_filter.type.value][
-            "stream_as_virtual_raster"
-        ]
-        previous = setting.value()
-        setting.setValue(as_virtual_raster)
-        self.addCleanup(setting.setValue, previous)
+        settings = _filter.settings.filters[_filter.type.value]
+        for key, value in (
+            ("stream_as_virtual_raster", as_virtual_raster),
+            ("virtual_raster_next_to_project", next_to_project),
+        ):
+            previous = settings[key].value()
+            settings[key].setValue(value)
+            self.addCleanup(settings[key].setValue, previous)
+        if project_dir is None:
+            folder = tempfile.TemporaryDirectory()
+            self.addCleanup(folder.cleanup)
+            project_dir = folder.name
+        self.project_dir = project_dir
         self.messages = []
         _filter.message_emitted.connect(lambda *args: self.messages.append(args[1]))
         project = mock.Mock()
+        project.absolutePath.return_value = project_dir
         project.mapLayers.return_value = {
             str(i): layer for i, layer in enumerate(layers)
         }
@@ -832,6 +851,11 @@ class TestLocatorFilterSTAC(unittest.TestCase):
             mock.patch.object(
                 swiss_locator_filter_stac.QMessageBox, "question", return_value=answer
             ) as question,
+            mock.patch.object(
+                swiss_locator_filter_stac.QFileDialog,
+                "getSaveFileName",
+                return_value=(saved_as, ""),
+            ) as self.save_dialog,
         ):
             _filter.stream_files(files, self._alti(), "COG 0.5 m")
         if task.called:
@@ -865,11 +889,60 @@ class TestLocatorFilterSTAC(unittest.TestCase):
             hrefs, ["https://example.com/0.tif", "https://example.com/1.tif"]
         )
         self.assertEqual(name, "swissALTI3D COG 0.5 m")
+        # Next to the project, without asking
+        self.save_dialog.assert_not_called()
         self.assertEqual(
             path,
-            virtual_raster_path("ch.swisstopo.swissalti3d COG 0.5 m", hrefs),
+            os.path.join(
+                self.project_dir,
+                "virtual_rasters",
+                virtual_raster_file_name("ch.swisstopo.swissalti3d COG 0.5 m", hrefs),
+            ),
         )
+        self.assertTrue(os.path.isdir(os.path.dirname(path)))
         self.assertEqual(files[0].path, "/vsicurl/https://example.com/0.tif")
+
+    def test_virtual_raster_location_asked_if_project_not_saved(self):
+        files = self._streamed_tiles(2)
+        task, _, _ = self._stream(files, project_dir="", saved_as="/tmp/x/alti")
+        parent, title, default, file_filter = self.save_dialog.call_args[0]
+        self.assertEqual(title, "Save the virtual raster of the 2 files")
+        file_name = virtual_raster_file_name(
+            "ch.swisstopo.swissalti3d COG 0.5 m", [file.href for file in files]
+        )
+        self.assertEqual(default, os.path.join(os.path.expanduser("~"), file_name))
+        self.assertEqual(file_filter, "Virtual rasters (*.vrt)")
+        # With its extension
+        self.assertEqual(task.call_args[0][2], "/tmp/x/alti.vrt")
+
+    def test_virtual_raster_location_asked_if_set(self):
+        """In the folder of the project first"""
+        files = self._streamed_tiles(2)
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        chosen = os.path.join(folder.name, "alti.vrt")
+        task, _, _ = self._stream(
+            files, project_dir=folder.name, next_to_project=False, saved_as=chosen
+        )
+        default = self.save_dialog.call_args[0][2]
+        self.assertEqual(os.path.dirname(default), folder.name)
+        self.assertEqual(task.call_args[0][2], chosen)
+        self.assertFalse(os.path.exists(os.path.join(folder.name, "virtual_rasters")))
+
+    def test_virtual_raster_location_asked_if_project_folder_read_only(self):
+        files = self._streamed_tiles(2)
+        with mock.patch.object(
+            swiss_locator_filter_stac.os, "access", return_value=False
+        ):
+            task, _, _ = self._stream(files, saved_as="/tmp/x/alti.vrt")
+        self.save_dialog.assert_called_once()
+        self.assertEqual(task.call_args[0][2], "/tmp/x/alti.vrt")
+
+    def test_not_streamed_without_virtual_raster_location(self):
+        task, create, _ = self._stream(self._streamed_tiles(2), project_dir="")
+        self.save_dialog.assert_called_once()
+        task.assert_not_called()
+        create.assert_not_called()
 
     def test_rasters_streamed_a_layer_each_if_set(self):
         files = self._streamed_tiles(2)
@@ -919,14 +992,16 @@ class TestLocatorFilterSTAC(unittest.TestCase):
         task.assert_called_once()
 
     def test_virtual_raster_already_in_project(self):
+        """Wherever it was saved"""
         files = self._streamed_tiles(2)
-        path = virtual_raster_path(
+        file_name = virtual_raster_file_name(
             "ch.swisstopo.swissalti3d COG 0.5 m", [file.href for file in files]
         )
         layer = mock.Mock()
-        layer.source.return_value = path
-        task, _, _ = self._stream(files, layers=[layer])
+        layer.source.return_value = os.path.join("/elsewhere", file_name)
+        task, _, _ = self._stream(files, layers=[layer], project_dir="")
         task.assert_not_called()
+        self.save_dialog.assert_not_called()
         self.assertEqual(
             self.messages, ["swissALTI3D COG 0.5 m is already in the project"]
         )

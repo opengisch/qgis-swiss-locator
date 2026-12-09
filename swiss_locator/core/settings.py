@@ -141,6 +141,13 @@ class Settings:
                         settings_node,
                         True,
                     ),
+                    # That virtual raster saved next to the project without
+                    #  asking, once the project is saved
+                    "virtual_raster_next_to_project": QgsSettingsEntryBool(
+                        f"{FilterType.STAC.value}_virtual_raster_next_to_project",
+                        settings_node,
+                        True,
+                    ),
                 },
             }
             cls.filters = filters

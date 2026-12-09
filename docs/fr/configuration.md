@@ -57,6 +57,11 @@ Chaque recherche, sauf les fonds de plan, a son onglet :
     forment une seule couche, un raster virtuel. Décochée, chaque fichier est
     une couche. Cochée par défaut.
 
+**Save it next to the project without asking, once the project is saved** (téléchargement de données)
+:   Le raster virtuel va dans un dossier `virtual_rasters` à côté du projet.
+    Décochée, ou tant que le projet n'est pas enregistré, le plugin demande où
+    l'enregistrer. Cochée par défaut.
+
 **Catalogues de données locaux** (téléchargement de données)
 :   Les catalogues recherchés en plus de celui du géoportail : geodienste.ch,
     pour les données des cantons, viageo.ch, pour le canton de Vaud et ses

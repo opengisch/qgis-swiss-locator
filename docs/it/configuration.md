@@ -56,6 +56,11 @@ Ogni ricerca, tranne le mappe di base, ha la sua scheda:
     formano un unico layer, un raster virtuale. Se non selezionata, ogni file
     è un layer a sé. Selezionata per impostazione predefinita.
 
+**Save it next to the project without asking, once the project is saved** (download di dati)
+:   Il raster virtuale va in una cartella `virtual_rasters` accanto al
+    progetto. Se non selezionata, o finché il progetto non è salvato, il plugin
+    chiede dove salvarlo. Selezionata per impostazione predefinita.
+
 **Cataloghi di dati locali** (download di dati)
 :   I cataloghi cercati oltre a quello del geoportale: geodienste.ch, per i
     dati dei cantoni, viageo.ch, per il Canton Vaud e i suoi comuni, e Basilea

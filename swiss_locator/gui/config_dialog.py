@@ -147,13 +147,25 @@ class ConfigDialog(QDialog, DialogUi):
                 self.settings.filters[filter_type.value]["limit_files_per_result"],
             )
             self.wrappers.append(sbw_stac)
+        stac_settings = self.settings.filters[FilterType.STAC.value]
         self.wrappers.append(
             QgsSettingsBoolCheckBoxWrapper(
                 self.stac_stream_as_virtual_raster,
-                self.settings.filters[FilterType.STAC.value][
-                    "stream_as_virtual_raster"
-                ],
+                stac_settings["stream_as_virtual_raster"],
             )
+        )
+        self.wrappers.append(
+            QgsSettingsBoolCheckBoxWrapper(
+                self.stac_virtual_raster_next_to_project,
+                stac_settings["virtual_raster_next_to_project"],
+            )
+        )
+        # Where the virtual raster is saved, if there is one
+        self.stac_virtual_raster_next_to_project.setEnabled(
+            self.stac_stream_as_virtual_raster.isChecked()
+        )
+        self.stac_stream_as_virtual_raster.toggled.connect(
+            self.stac_virtual_raster_next_to_project.setEnabled
         )
 
         self.local_catalogs = LocalCatalogsWidget(self.stac_local_catalogs_group)

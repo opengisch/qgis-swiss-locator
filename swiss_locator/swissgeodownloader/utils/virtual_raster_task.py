@@ -1,18 +1,17 @@
 """
 Streamed rasters as a single layer: a GDAL virtual raster (VRT) listing their
-URLs, written in the profile folder, where a saved project finds it again.
+URLs, a file a saved project finds again.
 """
 
 import hashlib
 import os
 import re
-import tempfile
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from urllib.parse import quote
 
 from osgeo import gdal
 from qgis.PyQt.QtCore import QCoreApplication
-from qgis.core import QgsApplication, QgsRasterLayer, QgsTask
+from qgis.core import QgsRasterLayer, QgsTask
 
 # As the GDAL provider of the processing does it in QGIS
 gdal.UseExceptions()
@@ -22,16 +21,15 @@ gdal.UseExceptions()
 OPEN_THREADS = 16
 
 
-def virtual_raster_dir() -> str:
-    profile_dir = QgsApplication.qgisSettingsDirPath() or tempfile.gettempdir()
-    return os.path.join(profile_dir, "swiss_locator", "virtual_rasters")
+# The folder of the virtual rasters, next to the project
+VIRTUAL_RASTER_FOLDER = "virtual_rasters"
 
 
-def virtual_raster_path(name: str, hrefs: list[str]) -> str:
-    """The same files give the same path: streaming them again rewrites it"""
+def virtual_raster_file_name(name: str, hrefs: list[str]) -> str:
+    """The same files give the same name: streaming them again rewrites it"""
     digest = hashlib.sha1("\n".join(sorted(hrefs)).encode()).hexdigest()[:10]
     stem = re.sub(r"[^\w.-]+", "_", name).strip("_") or "files"
-    return os.path.join(virtual_raster_dir(), f"{stem}_{digest}.vrt")
+    return f"{stem}_{digest}.vrt"
 
 
 def streamed_source(href: str) -> str:

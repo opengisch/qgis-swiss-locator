@@ -1,3 +1,4 @@
+import contextlib
 import json
 import os
 import time
@@ -6,7 +7,7 @@ from copy import deepcopy
 from qgis.PyQt import sip
 from qgis.PyQt.QtCore import pyqtSignal
 from qgis.PyQt.QtNetwork import QNetworkReply, QNetworkRequest
-from qgis.PyQt.QtWidgets import QMessageBox
+from qgis.PyQt.QtWidgets import QFileDialog, QMessageBox
 from qgis.core import (
     QgsTask,
     QgsProject,
@@ -16,6 +17,7 @@ from qgis.core import (
     QgsCoordinateReferenceSystem,
     QgsCoordinateTransform,
     QgsFeedback,
+    QgsFileUtils,
     QgsLocatorResult,
     QgsStacAsset,
 )
@@ -53,8 +55,9 @@ from swiss_locator.swissgeodownloader.utils.qgis_layer_creator_task import (
 )
 from swiss_locator.swissgeodownloader.utils.utilities import filesizeFormatter
 from swiss_locator.swissgeodownloader.utils.virtual_raster_task import (
+    VIRTUAL_RASTER_FOLDER,
     VirtualRasterTask,
-    virtual_raster_path,
+    virtual_raster_file_name,
 )
 from swiss_locator.utils.utils import get_save_location
 
@@ -775,9 +778,12 @@ class SwissLocatorFilterSTAC(SwissLocatorFilter):
 
         name = f"{collection.collection_name} {description}"
         hrefs = [file.href for file in files]
-        path = virtual_raster_path(f"{collection.collection_id} {description}", hrefs)
+        file_name = virtual_raster_file_name(
+            f"{collection.collection_id} {description}", hrefs
+        )
+        # The same files, wherever their virtual raster was saved
         if any(
-            layer.source() == path
+            os.path.basename(layer.source()) == file_name
             for layer in QgsProject.instance().mapLayers().values()
         ):
             self.message_emitted.emit(
@@ -786,6 +792,9 @@ class SwissLocatorFilterSTAC(SwissLocatorFilter):
                 Qgis.MessageLevel.Info,
                 None,
             )
+            return
+        path = self.virtual_raster_location(file_name, len(files))
+        if not path:
             return
         task = VirtualRasterTask(
             self.tr("Opening the {} {} files of {}").format(
@@ -800,6 +809,30 @@ class SwissLocatorFilterSTAC(SwissLocatorFilter):
         task.taskCompleted.connect(lambda: self.virtual_raster_created(task))
         task.taskTerminated.connect(lambda: self.virtual_raster_failed(task))
         QgsApplication.taskManager().addTask(task)
+
+    def virtual_raster_location(self, file_name: str, count: int) -> str:
+        """Where to save a virtual raster: next to the saved project unless
+        the settings say otherwise, else where the user chooses, "" if not"""
+        project_dir = QgsProject.instance().absolutePath()
+        next_to_project = self.settings.filters[self.type.value][
+            "virtual_raster_next_to_project"
+        ].value()
+        if project_dir and next_to_project:
+            folder = os.path.join(project_dir, VIRTUAL_RASTER_FOLDER)
+            with contextlib.suppress(OSError):
+                os.makedirs(folder, exist_ok=True)
+            # Asked otherwise
+            if os.access(folder, os.W_OK):
+                return os.path.join(folder, file_name)
+        path, _ = QFileDialog.getSaveFileName(
+            self.iface.mainWindow(),
+            self.tr("Save the virtual raster of the {} files").format(count),
+            os.path.join(project_dir or os.path.expanduser("~"), file_name),
+            self.tr("Virtual rasters (*.vrt)"),
+        )
+        if not path:
+            return ""
+        return QgsFileUtils.ensureFileNameHasExtension(path, ["vrt"])
 
     def virtual_raster_created(self, task: VirtualRasterTask):
         self.running_tasks.discard(task)

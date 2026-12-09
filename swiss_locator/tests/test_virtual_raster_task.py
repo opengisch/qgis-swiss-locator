@@ -13,8 +13,7 @@ from qgis.testing import start_app
 from swiss_locator.swissgeodownloader.utils.virtual_raster_task import (
     VirtualRasterTask,
     streamed_source,
-    virtual_raster_dir,
-    virtual_raster_path,
+    virtual_raster_file_name,
 )
 
 start_app()
@@ -179,23 +178,25 @@ class TestVirtualRasterTask(unittest.TestCase):
         self.assertFalse(task.run())
         self.assertFalse(os.path.exists(self.path))
 
-    def test_path(self):
-        """In the profile, the same for the same files"""
-        path = virtual_raster_path("ch.swisstopo.swissalti3d COG 0.5 m", self.hrefs)
-        self.assertEqual(os.path.dirname(path), virtual_raster_dir())
-        self.assertTrue(
-            os.path.basename(path).startswith("ch.swisstopo.swissalti3d_COG_0.5_m_")
+    def test_file_name(self):
+        """The same for the same files"""
+        name = virtual_raster_file_name(
+            "ch.swisstopo.swissalti3d COG 0.5 m", self.hrefs
         )
-        self.assertTrue(path.endswith(".vrt"))
+        self.assertRegex(
+            name, r"^ch\.swisstopo\.swissalti3d_COG_0\.5_m_[0-9a-f]{10}\.vrt$"
+        )
         self.assertEqual(
-            virtual_raster_path(
+            virtual_raster_file_name(
                 "ch.swisstopo.swissalti3d COG 0.5 m", list(reversed(self.hrefs))
             ),
-            path,
+            name,
         )
         self.assertNotEqual(
-            virtual_raster_path("ch.swisstopo.swissalti3d COG 0.5 m", self.hrefs[1:]),
-            path,
+            virtual_raster_file_name(
+                "ch.swisstopo.swissalti3d COG 0.5 m", self.hrefs[1:]
+            ),
+            name,
         )
 
     def test_streamed_source(self):
