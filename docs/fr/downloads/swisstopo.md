@@ -75,10 +75,21 @@ Dans le panneau **Swiss Locator : Filtrer les fichiers à télécharger** :
 ![Les fichiers de swissALTI3D autour de Lausanne, ceux du lac désélectionnés](../assets/screenshots/downloads-filter.png)
 
 Sans le panneau : faites un clic droit sur le résultat et choisissez le format,
-par exemple **Download the GeoTIFF 0.5 m files in the map extent**. Les
+par exemple **Download the COG 0.5 m files in the map extent**. Les
 fichiers de ce format couvrant la vue de la carte sont téléchargés, le dernier
 relevé de chaque tuile seulement. Au-delà de 20 fichiers, le plugin demande
 d'abord.
+
+Les fichiers que QGIS lit par le réseau, comme les GeoTIFF optimisés pour le
+cloud (COG) de swissALTI3D, peuvent être diffusés à la place :
+**Stream the COG 0.5 m files in the map extent** les ajoute sans les
+télécharger. Les rasters forment une seule couche, un raster virtuel (VRT) de
+leurs adresses : un petit fichier, enregistré dans un dossier
+`virtual_rasters` à côté du projet, pour que le projet le retrouve, aussi sur
+un autre ordinateur. Si le projet n'est pas encore enregistré, le plugin
+demande où l'enregistrer. Au-delà de 200 fichiers, le plugin demande d'abord.
+Dans la [configuration](../configuration.md), chaque fichier peut plutôt être
+une couche ; au-delà de 20 fichiers, le plugin demande alors d'abord.
 
 Le nombre de fichiers listés directement dans la barre de localisation peut
 être défini dans la [configuration](../configuration.md).

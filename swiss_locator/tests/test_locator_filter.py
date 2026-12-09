@@ -56,6 +56,7 @@ from swiss_locator.core.filters.swiss_locator_filter_stac import (
     CatalogState,
     SwissLocatorFilterSTAC,
     format_name,
+    is_streamable,
     most_recent_per_place,
 )
 from swiss_locator.core.results import STACResult, result_from_data
@@ -66,14 +67,19 @@ from swiss_locator.swissgeodownloader.api.catalogs import (
 )
 from swiss_locator.swissgeodownloader.api.datageoadmin import ApiDataGeoAdmin
 from swiss_locator.swissgeodownloader.api.response_objects import (
+    FILETYPE_STREAMED,
     SgdAsset,
     SgdStacCollection,
+)
+from swiss_locator.swissgeodownloader.utils.virtual_raster_task import (
+    virtual_raster_file_name,
 )
 
 start_app()
 
 GPKG = "application/geopackage+sqlite3"
 SHP = "application/vnd.shp"
+COG = "image/tiff; application=geotiff; profile=cloud-optimized"
 
 
 def sgd_asset(name, media_type, bbox, datetime, size=None) -> SgdAsset:
@@ -86,6 +92,13 @@ def sgd_asset(name, media_type, bbox, datetime, size=None) -> SgdAsset:
     if size:
         asset.properties["file:size"] = size
     return asset
+
+
+def streamed(asset: SgdAsset) -> SgdAsset:
+    """The copy of a file streamed, as ApiStacCatalog._processItems() makes it"""
+    copy = asset.copy()
+    copy.filetype = f"{asset.filetype}, {FILETYPE_STREAMED}"
+    return copy
 
 
 class TestLocatorFilterSTAC(unittest.TestCase):
@@ -636,11 +649,13 @@ class TestLocatorFilterSTAC(unittest.TestCase):
         result.userData = self._wildruhezonen(
             [["CSV", "", ""], ["GeoPackage", "", ""]]
         ).as_definition()
-        with mock.patch.object(_filter, "download_in_extent") as download_in_extent:
+        with mock.patch.object(_filter, "files_in_extent") as files_in_extent:
             for action_id in (0, 2, 3):
                 _filter.triggerResultFromAction(result, action_id)
-        download_in_extent.assert_called_once()
-        self.assertEqual(download_in_extent.call_args[0][1], ["GeoPackage", "", ""])
+        files_in_extent.assert_called_once()
+        self.assertEqual(
+            files_in_extent.call_args[0][1:], (["GeoPackage", "", ""], False)
+        )
 
     def test_files_requested_in_the_map_extent(self):
         """In WGS84, whatever the CRS of the map"""
@@ -652,7 +667,7 @@ class TestLocatorFilterSTAC(unittest.TestCase):
             mock.patch.object(swiss_locator_filter_stac, "GetFileListTask") as task,
             mock.patch.object(swiss_locator_filter_stac, "QgsApplication"),
         ):
-            _filter.download_in_extent(self._wildruhezonen(), ["GeoPackage", "", ""])
+            _filter.files_in_extent(self._wildruhezonen(), ["GeoPackage", "", ""])
         kwargs = task.call_args[1]
         self.assertEqual(kwargs["collectionId"], "wildruhezonen")
         visible = canvas.mapSettings().visibleExtent()
@@ -663,7 +678,381 @@ class TestLocatorFilterSTAC(unittest.TestCase):
         # The visible extent, around Basel
         self.assertTrue(x_min < 7.59 < x_max and y_min < 47.56 < y_max, kwargs["bbox"])
         self.assertLess(x_max - x_min, 0.5)
-        self.assertEqual(len(_filter.file_list_tasks), 1)
+        self.assertEqual(len(_filter.running_tasks), 1)
+
+    @staticmethod
+    def _alti_items(count: int) -> list[dict]:
+        """Tiles as swissALTI3D publishes them: a COG and a zipped XYZ file in
+        0.5 m and in 2 m"""
+        url = "https://data.geo.admin.ch/ch.swisstopo.swissalti3d"
+        assets = {}
+        for gsd in (0.5, 2.0):
+            assets[f"tile_{gsd}.tif"] = {"type": COG, "href": f"{url}/t_{gsd}.tif"}
+            assets[f"tile_{gsd}.xyz.zip"] = {
+                "type": "application/x.ascii-xyz+zip",
+                "href": f"{url}/t_{gsd}.xyz.zip",
+            }
+            for asset in list(assets.values())[-2:]:
+                asset["gsd"] = gsd
+        return [
+            {"collection": "ch.swisstopo.swissalti3d", "assets": assets}
+            for _ in range(count)
+        ]
+
+    def test_collection_streams_its_cloud_optimized_formats(self):
+        """Next to the download of each format, its streaming when its files
+        can be read over the network"""
+        _filter = self._make_filter()
+        limit = _filter.settings.filters[_filter.type.value][
+            "limit_files_per_result"
+        ].value()
+        ((_, actions, result),) = self._results(_filter, self._alti_items(limit + 1))
+        self.assertEqual(
+            actions,
+            [
+                (1, "Download the COG 0.5 m files in the map extent"),
+                (2, "Stream the COG 0.5 m files in the map extent"),
+                (3, "Download the XYZ 0.5 m files in the map extent"),
+                (4, "Download the COG 2.0 m files in the map extent"),
+                (5, "Stream the COG 2.0 m files in the map extent"),
+                (6, "Download the XYZ 2.0 m files in the map extent"),
+            ],
+        )
+        self.assertEqual(
+            result.stream_formats, [["COG", "0.5", ""], ["COG", "2.0", ""]]
+        )
+
+    def test_streamable(self):
+        self.assertTrue(is_streamable(COG, "https://example.com/a.tif"))
+        self.assertTrue(
+            is_streamable("application/vnd.laszip+copc", "https://e.com/a.copc.laz")
+        )
+        self.assertFalse(is_streamable("image/tiff", "https://example.com/a.tif"))
+        # A zipped FlatGeobuf, as Basel-Stadt serves them
+        self.assertFalse(
+            is_streamable("application/vnd.flatgeobuf", "https://e.com/a.fgb.zip")
+        )
+
+    def _alti(self, stream_formats=None) -> STACResult:
+        return STACResult(
+            "ch.swisstopo.swissalti3d",
+            "swissALTI3D",
+            "",
+            "",
+            "",
+            "",
+            formats=[["COG", "0.5", ""], ["XYZ", "0.5", ""]],
+            stream_formats=stream_formats or [["COG", "0.5", ""]],
+        )
+
+    def test_action_streams_its_format(self):
+        _filter = self._make_filter()
+        result = QgsLocatorResult()
+        result.filter = _filter
+        result.userData = self._alti().as_definition()
+        with mock.patch.object(_filter, "files_in_extent") as files_in_extent:
+            for action_id in (1, 2, 3, 4):
+                _filter.triggerResultFromAction(result, action_id)
+        self.assertEqual(
+            [call[0][1:] for call in files_in_extent.call_args_list],
+            [
+                (["COG", "0.5", ""], False),
+                (["COG", "0.5", ""], True),
+                (["XYZ", "0.5", ""], False),
+            ],
+        )
+
+    def _alti_files(self) -> list[SgdAsset]:
+        """Two tiles, one surveyed twice, each file to download and streamed"""
+        tile_a = (6.82, 46.44, 6.83, 46.45)
+        tile_b = (6.83, 46.44, 6.84, 46.45)
+        files = []
+        for name, tile, datetime in (
+            ("a_2019.tif", tile_a, "2019-01-01T00:00:00Z"),
+            ("a_2023.tif", tile_a, "2023-01-01T00:00:00Z"),
+            ("b_2023.tif", tile_b, "2023-01-01T00:00:00Z"),
+        ):
+            file = sgd_asset(name, COG, tile, datetime)
+            files.append(file)
+            files.append(streamed(file))
+        return files
+
+    def test_streamed_files_of_the_map_extent(self):
+        """The streamed copies of the files, the last survey of each tile"""
+        _filter = self._make_filter()
+        task = mock.Mock(output={"files": self._alti_files()})
+        with (
+            mock.patch.object(_filter, "stream_files") as stream_files,
+            mock.patch.object(_filter, "download_files") as download_files,
+        ):
+            _filter.files_in_extent_received(
+                task, self._alti(), ["COG", "", ""], stream=True
+            )
+        download_files.assert_not_called()
+        files, collection, description = stream_files.call_args[0]
+        self.assertEqual(
+            [(file.id, file.isStreamable) for file in files],
+            [("a_2023.tif", True), ("b_2023.tif", True)],
+        )
+        self.assertEqual(description, "COG")
+
+    def test_downloaded_files_not_streamed(self):
+        _filter = self._make_filter()
+        self.assertEqual(
+            self._received(_filter, self._alti_files(), ["COG", "", ""]),
+            ["a_2023.tif", "b_2023.tif"],
+        )
+
+    def _stream(
+        self,
+        files,
+        as_virtual_raster=True,
+        answer=None,
+        layers=(),
+        project_dir=None,
+        next_to_project=True,
+        saved_as="",
+    ):
+        """Stream the files of swissALTI3D, the project saved in project_dir
+        (a temporary folder by default, "" if not saved) and holding these
+        layers, the virtual raster saved as chosen in the dialog if asked:
+        return the virtual raster task, the creation of a layer per file and
+        the question asked, mocked"""
+        _filter = self._make_filter()
+        settings = _filter.settings.filters[_filter.type.value]
+        for key, value in (
+            ("stream_as_virtual_raster", as_virtual_raster),
+            ("virtual_raster_next_to_project", next_to_project),
+        ):
+            previous = settings[key].value()
+            settings[key].setValue(value)
+            self.addCleanup(settings[key].setValue, previous)
+        if project_dir is None:
+            folder = tempfile.TemporaryDirectory()
+            self.addCleanup(folder.cleanup)
+            project_dir = folder.name
+        self.project_dir = project_dir
+        self.messages = []
+        _filter.message_emitted.connect(lambda *args: self.messages.append(args[1]))
+        project = mock.Mock()
+        project.absolutePath.return_value = project_dir
+        project.mapLayers.return_value = {
+            str(i): layer for i, layer in enumerate(layers)
+        }
+        with (
+            mock.patch.object(swiss_locator_filter_stac, "VirtualRasterTask") as task,
+            mock.patch.object(
+                swiss_locator_filter_stac, "createQgisLayersInTask"
+            ) as create,
+            mock.patch.object(swiss_locator_filter_stac, "QgsApplication") as app,
+            mock.patch.object(
+                swiss_locator_filter_stac.QgsProject, "instance", return_value=project
+            ),
+            mock.patch.object(
+                swiss_locator_filter_stac.QMessageBox, "question", return_value=answer
+            ) as question,
+            mock.patch.object(
+                swiss_locator_filter_stac.QFileDialog,
+                "getSaveFileName",
+                return_value=(saved_as, ""),
+            ) as self.save_dialog,
+        ):
+            _filter.stream_files(files, self._alti(), "COG 0.5 m")
+        if task.called:
+            app.taskManager.return_value.addTask.assert_called_once_with(
+                task.return_value
+            )
+            self.assertIn(task.return_value, _filter.running_tasks)
+        return task, create, question
+
+    def _streamed_tiles(self, count, media_type=COG, extension=".tif"):
+        return [
+            streamed(
+                sgd_asset(
+                    f"{i}{extension}",
+                    media_type,
+                    (7 + i / 1000, 46, 7.001 + i / 1000, 46.001),
+                    "2023-01-01T00:00:00Z",
+                )
+            )
+            for i in range(count)
+        ]
+
+    def test_rasters_streamed_as_a_single_layer(self):
+        files = self._streamed_tiles(2)
+        task, create, question = self._stream(files)
+        create.assert_not_called()
+        question.assert_not_called()
+        description, hrefs, path, name = task.call_args[0]
+        self.assertEqual(description, "Opening the 2 COG 0.5 m files of swissALTI3D")
+        self.assertEqual(
+            hrefs, ["https://example.com/0.tif", "https://example.com/1.tif"]
+        )
+        self.assertEqual(name, "swissALTI3D COG 0.5 m")
+        # Next to the project, without asking
+        self.save_dialog.assert_not_called()
+        self.assertEqual(
+            path,
+            os.path.join(
+                self.project_dir,
+                "virtual_rasters",
+                virtual_raster_file_name("ch.swisstopo.swissalti3d COG 0.5 m", hrefs),
+            ),
+        )
+        self.assertTrue(os.path.isdir(os.path.dirname(path)))
+        self.assertEqual(files[0].path, "/vsicurl/https://example.com/0.tif")
+
+    def test_virtual_raster_location_asked_if_project_not_saved(self):
+        files = self._streamed_tiles(2)
+        task, _, _ = self._stream(files, project_dir="", saved_as="/tmp/x/alti")
+        parent, title, default, file_filter = self.save_dialog.call_args[0]
+        self.assertEqual(title, "Save the virtual raster of the 2 files")
+        file_name = virtual_raster_file_name(
+            "ch.swisstopo.swissalti3d COG 0.5 m", [file.href for file in files]
+        )
+        self.assertEqual(default, os.path.join(os.path.expanduser("~"), file_name))
+        self.assertEqual(file_filter, "Virtual rasters (*.vrt)")
+        # With its extension
+        self.assertEqual(task.call_args[0][2], "/tmp/x/alti.vrt")
+
+    def test_virtual_raster_location_asked_if_set(self):
+        """In the folder of the project first"""
+        files = self._streamed_tiles(2)
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        chosen = os.path.join(folder.name, "alti.vrt")
+        task, _, _ = self._stream(
+            files, project_dir=folder.name, next_to_project=False, saved_as=chosen
+        )
+        default = self.save_dialog.call_args[0][2]
+        self.assertEqual(os.path.dirname(default), folder.name)
+        self.assertEqual(task.call_args[0][2], chosen)
+        self.assertFalse(os.path.exists(os.path.join(folder.name, "virtual_rasters")))
+
+    def test_virtual_raster_location_asked_if_project_folder_read_only(self):
+        files = self._streamed_tiles(2)
+        with mock.patch.object(
+            swiss_locator_filter_stac.os, "access", return_value=False
+        ):
+            task, _, _ = self._stream(files, saved_as="/tmp/x/alti.vrt")
+        self.save_dialog.assert_called_once()
+        self.assertEqual(task.call_args[0][2], "/tmp/x/alti.vrt")
+
+    def test_not_streamed_without_virtual_raster_location(self):
+        task, create, _ = self._stream(self._streamed_tiles(2), project_dir="")
+        self.save_dialog.assert_called_once()
+        task.assert_not_called()
+        create.assert_not_called()
+
+    def test_rasters_streamed_a_layer_each_if_set(self):
+        files = self._streamed_tiles(2)
+        task, create, _ = self._stream(files, as_virtual_raster=False)
+        task.assert_not_called()
+        self.assertEqual(create.call_args[0][0], files)
+
+    def test_single_raster_streamed_as_its_own_layer(self):
+        files = self._streamed_tiles(1)
+        task, create, _ = self._stream(files)
+        task.assert_not_called()
+        self.assertEqual(create.call_args[0][0], files)
+
+    def test_point_clouds_streamed_a_layer_each(self):
+        files = self._streamed_tiles(
+            2, "application/vnd.laszip+copc", extension=".copc.laz"
+        )
+        task, create, _ = self._stream(files)
+        task.assert_not_called()
+        self.assertEqual(create.call_args[0][0], files)
+
+    def test_many_files_streamed_confirmed_first(self):
+        _filter = self._make_filter()
+        no = swiss_locator_filter_stac.QMessageBox.StandardButton.No
+        yes = swiss_locator_filter_stac.QMessageBox.StandardButton.Yes
+
+        many = self._streamed_tiles(_filter.CONFIRM_FILE_COUNT + 1)
+        task, create, question = self._stream(many, as_virtual_raster=False, answer=no)
+        create.assert_not_called()
+        self.assertEqual(
+            question.call_args[0][2],
+            "Stream 21 COG 0.5 m files of swissALTI3D, a layer each?",
+        )
+        # As a single layer, more files before asking
+        task, _, question = self._stream(many)
+        question.assert_not_called()
+        task.assert_called_once()
+
+        many = self._streamed_tiles(_filter.CONFIRM_VIRTUAL_RASTER_COUNT + 1)
+        task, _, question = self._stream(many, answer=no)
+        task.assert_not_called()
+        self.assertEqual(
+            question.call_args[0][2],
+            "Stream 201 COG 0.5 m files of swissALTI3D as a single layer?",
+        )
+        task, _, _ = self._stream(many, answer=yes)
+        task.assert_called_once()
+
+    def test_virtual_raster_already_in_project(self):
+        """Wherever it was saved"""
+        files = self._streamed_tiles(2)
+        file_name = virtual_raster_file_name(
+            "ch.swisstopo.swissalti3d COG 0.5 m", [file.href for file in files]
+        )
+        layer = mock.Mock()
+        layer.source.return_value = os.path.join("/elsewhere", file_name)
+        task, _, _ = self._stream(files, layers=[layer], project_dir="")
+        task.assert_not_called()
+        self.save_dialog.assert_not_called()
+        self.assertEqual(
+            self.messages, ["swissALTI3D COG 0.5 m is already in the project"]
+        )
+
+    def test_virtual_raster_added_to_the_project(self):
+        _filter = self._make_filter()
+        messages = []
+        _filter.message_emitted.connect(lambda *args: messages.append(args[1:3]))
+        task = mock.Mock(hrefs=["https://e.com/a.tif", "https://e.com/b.tif"])
+        task.layer.name.return_value = "swissALTI3D COG 0.5 m"
+        for failed in ([], ["https://e.com/b.tif"]):
+            task.failed = failed
+            _filter.running_tasks.add(task)
+            with mock.patch.object(
+                swiss_locator_filter_stac.QgsProject, "instance"
+            ) as project:
+                _filter.virtual_raster_created(task)
+            project.return_value.addMapLayer.assert_called_once_with(task.layer)
+            self.assertNotIn(task, _filter.running_tasks)
+        self.assertEqual(
+            messages,
+            [
+                (
+                    "Streaming 2 files as a single layer: swissALTI3D COG 0.5 m",
+                    swiss_locator_filter_stac.Qgis.MessageLevel.Success,
+                ),
+                (
+                    "Streaming 1 files as a single layer: swissALTI3D COG 0.5 m. "
+                    "Unable to open b.tif",
+                    swiss_locator_filter_stac.Qgis.MessageLevel.Warning,
+                ),
+            ],
+        )
+
+    def test_virtual_raster_failed(self):
+        _filter = self._make_filter()
+        messages = []
+        _filter.message_emitted.connect(lambda *args: messages.append(args[1]))
+        task = mock.Mock(exception="Unable to open the files")
+        task.name = "swissALTI3D COG 0.5 m"
+        task.isCanceled.return_value = False
+        _filter.virtual_raster_failed(task)
+        task.isCanceled.return_value = True
+        _filter.virtual_raster_failed(task)
+        self.assertEqual(
+            messages,
+            [
+                "Unable to stream the files of swissALTI3D COG 0.5 m: "
+                "Unable to open the files"
+            ],
+        )
 
     def test_local_search_no_match(self):
         """Unmatched terms should return an empty list."""

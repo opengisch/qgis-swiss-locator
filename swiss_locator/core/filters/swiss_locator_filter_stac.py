@@ -1,3 +1,4 @@
+import contextlib
 import json
 import os
 import time
@@ -6,7 +7,7 @@ from copy import deepcopy
 from qgis.PyQt import sip
 from qgis.PyQt.QtCore import pyqtSignal
 from qgis.PyQt.QtNetwork import QNetworkReply, QNetworkRequest
-from qgis.PyQt.QtWidgets import QMessageBox
+from qgis.PyQt.QtWidgets import QFileDialog, QMessageBox
 from qgis.core import (
     QgsTask,
     QgsProject,
@@ -16,7 +17,9 @@ from qgis.core import (
     QgsCoordinateReferenceSystem,
     QgsCoordinateTransform,
     QgsFeedback,
+    QgsFileUtils,
     QgsLocatorResult,
+    QgsStacAsset,
 )
 from qgis.gui import QgisInterface
 
@@ -51,6 +54,11 @@ from swiss_locator.swissgeodownloader.utils.qgis_layer_creator_task import (
     createQgisLayersInTask,
 )
 from swiss_locator.swissgeodownloader.utils.utilities import filesizeFormatter
+from swiss_locator.swissgeodownloader.utils.virtual_raster_task import (
+    VIRTUAL_RASTER_FOLDER,
+    VirtualRasterTask,
+    virtual_raster_file_name,
+)
 from swiss_locator.utils.utils import get_save_location
 
 FILE_TYPE_ICONS = {
@@ -128,6 +136,26 @@ def file_format(media_type: str | None, resolution, variant) -> list[str]:
     return [format_name(media_type), str(resolution or ""), str(variant or "")]
 
 
+def is_streamable(media_type: str | None, href: str | None) -> bool:
+    """Whether the file list offers a file streamed too, as
+    ApiStacCatalog._processItems() does: cloud optimized and not zipped"""
+    href = href or ""
+    asset = QgsStacAsset(href, "", "", media_type or "", [])
+    return asset.isCloudOptimized() and not href.lower().endswith(".zip")
+
+
+def collection_actions(collection: STACResult) -> list[tuple[bool, list[str]]]:
+    """The actions of the right-click menu of a collection, their ids from 1:
+    for each format, to download its files in the map extent, then to stream
+    them if they can be. Each action tells whether it streams, and the format."""
+    actions = []
+    for asset_format in collection.formats:
+        actions.append((False, asset_format))
+        if asset_format in collection.stream_formats:
+            actions.append((True, asset_format))
+    return actions
+
+
 def most_recent_per_place(files: list[SgdAsset]) -> list[SgdAsset]:
     """The most recent files of each place, e.g. the last survey of a tile of
     swissALTI3D, in the order of the files"""
@@ -180,8 +208,11 @@ class SwissLocatorFilterSTAC(SwissLocatorFilter):
     HEADERS = {b"User-Agent": USER_AGENT}
     # Seconds before collections that could not be loaded are asked again
     COLLECTIONS_RETRY = 60
-    # More files to download at once are confirmed first
+    # More files to download or stream at once are confirmed first
     CONFIRM_FILE_COUNT = 20
+    # More files streamed as a single layer are confirmed first: each takes a
+    #  request when the whole layer is drawn, one after the other
+    CONFIRM_VIRTUAL_RASTER_COUNT = 200
 
     # Catalog id, collection id
     show_filter_widget = pyqtSignal(str, str)
@@ -196,8 +227,9 @@ class SwissLocatorFilterSTAC(SwissLocatorFilter):
         super().__init__(FilterType.STAC, iface, crs)
 
         self.stac_fetch_task: QgsTask | None = None
-        # The requests of the files in the map extent, until they end
-        self.file_list_tasks: set[QgsTask] = set()
+        # The requests of the files in the map extent and the virtual rasters
+        #  of those streamed, until they end
+        self.running_tasks: set[QgsTask] = set()
         self.available_collections: dict[str, SgdStacCollection] = {}
         self.search_strings = []
         self.collection_ids = []
@@ -459,18 +491,23 @@ class SwissLocatorFilterSTAC(SwissLocatorFilter):
         else:
             # If the collection has too many items/assets, only the collection
             #  itself is listed in the locator and further filtering is done
-            #  in a filter dialog. Its right-click menu downloads the files of
-            #  a format in the map extent, the formats those of the first items.
+            #  in a filter dialog. Its right-click menu downloads or streams
+            #  the files of a format in the map extent, the formats those of
+            #  the first items.
             formats = []
+            stream_formats = []
             for item in response["features"]:
                 for asset_id, asset in item["assets"].items():
+                    media_type = self.catalog.mediaType(asset_id, asset.get("type"))
                     asset_format = file_format(
-                        self.catalog.mediaType(asset_id, asset.get("type")),
-                        asset.get("gsd"),
-                        asset.get("geoadmin:variant"),
+                        media_type, asset.get("gsd"), asset.get("geoadmin:variant")
                     )
                     if asset_format not in formats:
                         formats.append(asset_format)
+                    if asset_format not in stream_formats and is_streamable(
+                        media_type, asset.get("href")
+                    ):
+                        stream_formats.append(asset_format)
             result = STACResult(
                 stac_collection.id(),
                 stac_collection.title(),
@@ -479,25 +516,35 @@ class SwissLocatorFilterSTAC(SwissLocatorFilter):
                 "",
                 "",
                 formats=formats,
+                stream_formats=stream_formats,
             )
 
+            actions = []
+            # 0 would trigger the result itself
+            for action_id, (stream, asset_format) in enumerate(
+                collection_actions(result), 1
+            ):
+                description = self.format_description(asset_format)
+                if stream:
+                    text = self.tr("Stream the {} files in the map extent")
+                    icon = "mActionAddRasterLayer.svg"
+                else:
+                    text = self.tr("Download the {} files in the map extent")
+                    icon = "mActionFileSave.svg"
+                actions.append(
+                    QgsLocatorResult.ResultAction(
+                        action_id,
+                        text.format(description),
+                        QgsApplication.iconPath(icon),
+                    )
+                )
             self.create_locator_result(
                 result.collection_name,
                 self.tr("open filter dialog to choose files"),
                 "",
                 result.as_definition(),
                 "filter",
-                [
-                    QgsLocatorResult.ResultAction(
-                        action_id,
-                        self.tr("Download the {} files in the map extent").format(
-                            self.format_description(asset_format)
-                        ),
-                        QgsApplication.iconPath("mActionFileSave.svg"),
-                    )
-                    # 0 would trigger the result itself
-                    for action_id, asset_format in enumerate(formats, 1)
-                ],
+                actions,
             )
 
     def create_locator_result(
@@ -590,14 +637,18 @@ class SwissLocatorFilterSTAC(SwissLocatorFilter):
     def triggerResultFromAction(self, result: QgsLocatorResult, action_id: int):
         self.clearPreviousResults()
         collection = result_from_data(result)
-        if isinstance(collection, STACResult) and 0 < action_id <= len(
-            collection.formats
-        ):
-            self.download_in_extent(collection, collection.formats[action_id - 1])
+        if not isinstance(collection, STACResult):
+            return
+        actions = collection_actions(collection)
+        if 0 < action_id <= len(actions):
+            stream, asset_format = actions[action_id - 1]
+            self.files_in_extent(collection, asset_format, stream)
 
-    def download_in_extent(self, collection: STACResult, asset_format: list[str]):
-        """Download the files of a format of a collection in the map extent,
-        once their list is received"""
+    def files_in_extent(
+        self, collection: STACResult, asset_format: list[str], stream: bool = False
+    ):
+        """Download or stream the files of a format of a collection in the map
+        extent, once their list is received"""
         map_settings = self.map_canvas.mapSettings()
         transform = QgsCoordinateTransform(
             map_settings.destinationCrs(),
@@ -621,22 +672,30 @@ class SwissLocatorFilterSTAC(SwissLocatorFilter):
             ],
         )
         # Kept until it ends: its slots hold it, which PyQt could collect
-        self.file_list_tasks.add(task)
+        self.running_tasks.add(task)
         task.taskCompleted.connect(
-            lambda: self.files_in_extent_received(task, collection, asset_format)
+            lambda: self.files_in_extent_received(
+                task, collection, asset_format, stream
+            )
         )
-        task.taskTerminated.connect(lambda: self.file_list_tasks.discard(task))
+        task.taskTerminated.connect(lambda: self.running_tasks.discard(task))
         QgsApplication.taskManager().addTask(task)
 
     def files_in_extent_received(
-        self, task: QgsTask, collection: STACResult, asset_format: list[str]
+        self,
+        task: QgsTask,
+        collection: STACResult,
+        asset_format: list[str],
+        stream: bool = False,
     ):
-        self.file_list_tasks.discard(task)
+        self.running_tasks.discard(task)
+        # The file list has each file that can be streamed twice: to download
+        #  it, and streamed
         files = most_recent_per_place(
             [
                 file
                 for file in (task.output or {}).get("files", [])
-                if not file.isStreamable
+                if file.isStreamable == stream
                 and file_format(file.mediaType(), file.resolution, file.category)
                 == asset_format
             ]
@@ -651,6 +710,10 @@ class SwissLocatorFilterSTAC(SwissLocatorFilter):
                 Qgis.MessageLevel.Info,
                 None,
             )
+            return
+
+        if stream:
+            self.stream_files(files, collection, description)
             return
 
         if len(files) > self.CONFIRM_FILE_COUNT:
@@ -673,6 +736,156 @@ class SwissLocatorFilterSTAC(SwissLocatorFilter):
         )
         if folder:
             self.download_files(files, folder, collection.collection_name)
+
+    def stream_files(
+        self, files: list[SgdAsset], collection: STACResult, description: str
+    ):
+        """Add the files to the project, read over the network: rasters as a
+        single layer, a virtual raster, unless the settings say otherwise,
+        other files a layer each"""
+        for file in files:
+            file.path = file.uri().uri
+        as_virtual_raster = (
+            len(files) > 1
+            and self.settings.filters[self.type.value][
+                "stream_as_virtual_raster"
+            ].value()
+            and all(file.uri().layerType == "raster" for file in files)
+        )
+        if as_virtual_raster:
+            limit = self.CONFIRM_VIRTUAL_RASTER_COUNT
+            question = self.tr("Stream {} {} files of {} as a single layer?")
+        else:
+            limit = self.CONFIRM_FILE_COUNT
+            question = self.tr("Stream {} {} files of {}, a layer each?")
+        if len(files) > limit:
+            answer = QMessageBox.question(
+                self.iface.mainWindow(),
+                self.displayName(),
+                question.format(len(files), description, collection.collection_name),
+            )
+            if answer != QMessageBox.StandardButton.Yes:
+                return
+
+        if not as_virtual_raster:
+            createQgisLayersInTask(
+                files,
+                lambda layers=None, alreadyAdded=0, exception=None: (
+                    self.streamed_files_added(collection, layers, alreadyAdded)
+                ),
+            )
+            return
+
+        name = f"{collection.collection_name} {description}"
+        hrefs = [file.href for file in files]
+        file_name = virtual_raster_file_name(
+            f"{collection.collection_id} {description}", hrefs
+        )
+        # The same files, wherever their virtual raster was saved
+        if any(
+            os.path.basename(layer.source()) == file_name
+            for layer in QgsProject.instance().mapLayers().values()
+        ):
+            self.message_emitted.emit(
+                self.displayName(),
+                self.tr("{} is already in the project").format(name),
+                Qgis.MessageLevel.Info,
+                None,
+            )
+            return
+        path = self.virtual_raster_location(file_name, len(files))
+        if not path:
+            return
+        task = VirtualRasterTask(
+            self.tr("Opening the {} {} files of {}").format(
+                len(files), description, collection.collection_name
+            ),
+            hrefs,
+            path,
+            name,
+        )
+        # Kept until it ends: its slots hold it, which PyQt could collect
+        self.running_tasks.add(task)
+        task.taskCompleted.connect(lambda: self.virtual_raster_created(task))
+        task.taskTerminated.connect(lambda: self.virtual_raster_failed(task))
+        QgsApplication.taskManager().addTask(task)
+
+    def virtual_raster_location(self, file_name: str, count: int) -> str:
+        """Where to save a virtual raster: next to the saved project unless
+        the settings say otherwise, else where the user chooses, "" if not"""
+        project_dir = QgsProject.instance().absolutePath()
+        next_to_project = self.settings.filters[self.type.value][
+            "virtual_raster_next_to_project"
+        ].value()
+        if project_dir and next_to_project:
+            folder = os.path.join(project_dir, VIRTUAL_RASTER_FOLDER)
+            with contextlib.suppress(OSError):
+                os.makedirs(folder, exist_ok=True)
+            # Asked otherwise
+            if os.access(folder, os.W_OK):
+                return os.path.join(folder, file_name)
+        path, _ = QFileDialog.getSaveFileName(
+            self.iface.mainWindow(),
+            self.tr("Save the virtual raster of the {} files").format(count),
+            os.path.join(project_dir or os.path.expanduser("~"), file_name),
+            self.tr("Virtual rasters (*.vrt)"),
+        )
+        if not path:
+            return ""
+        return QgsFileUtils.ensureFileNameHasExtension(path, ["vrt"])
+
+    def virtual_raster_created(self, task: VirtualRasterTask):
+        self.running_tasks.discard(task)
+        QgsProject.instance().addMapLayer(task.layer)
+        count = len(task.hrefs) - len(task.failed)
+        msg = self.tr("Streaming {} files as a single layer: {}").format(
+            count, task.layer.name()
+        )
+        level = Qgis.MessageLevel.Success
+        if task.failed:
+            msg += ". " + self.tr("Unable to open {}").format(
+                ", ".join(href.rsplit("/", 1)[-1] for href in task.failed)
+            )
+            level = Qgis.MessageLevel.Warning
+        self.info(msg, level)
+        self.message_emitted.emit(self.displayName(), msg, level, None)
+
+    def virtual_raster_failed(self, task: VirtualRasterTask):
+        self.running_tasks.discard(task)
+        if task.isCanceled():
+            return
+        msg = self.tr("Unable to stream the files of {}: {}").format(
+            task.name, task.exception
+        )
+        self.info(msg, Qgis.MessageLevel.Warning)
+        self.message_emitted.emit(
+            self.displayName(), msg, Qgis.MessageLevel.Warning, None
+        )
+
+    def streamed_files_added(
+        self,
+        collection: STACResult,
+        layers: list[QgsMapLayer] | None,
+        already_added: int = 0,
+    ):
+        if layers:
+            QgsProject.instance().addMapLayers(layers)
+            msg = self.tr("Streaming {} files of {}").format(
+                len(layers), collection.collection_name
+            )
+            level = Qgis.MessageLevel.Success
+        elif already_added:
+            msg = self.tr("The files of {} are already in the project").format(
+                collection.collection_name
+            )
+            level = Qgis.MessageLevel.Info
+        else:
+            msg = self.tr("Unable to stream the files of {}").format(
+                collection.collection_name
+            )
+            level = Qgis.MessageLevel.Warning
+        self.info(msg, level)
+        self.message_emitted.emit(self.displayName(), msg, level, None)
 
     def add_asset_to_qgis(self, asset: STACResult):
         if not os.path.exists(asset.path) and not asset.is_streamed:

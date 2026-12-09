@@ -134,6 +134,20 @@ class Settings:
                         settings_node,
                         5,
                     ),
+                    # The raster files of the map extent streamed from the
+                    #  right-click menu of a collection, as a single layer
+                    "stream_as_virtual_raster": QgsSettingsEntryBool(
+                        f"{FilterType.STAC.value}_stream_as_virtual_raster",
+                        settings_node,
+                        True,
+                    ),
+                    # That virtual raster saved next to the project without
+                    #  asking, once the project is saved
+                    "virtual_raster_next_to_project": QgsSettingsEntryBool(
+                        f"{FilterType.STAC.value}_virtual_raster_next_to_project",
+                        settings_node,
+                        True,
+                    ),
                 },
             }
             cls.filters = filters
