@@ -79,7 +79,10 @@ def filesizeFormatter(num, suffix="B"):
 
 def parseIsoDatetime(isoString: str) -> datetime:
     """Parse an ISO 8601 date and time as datetime.fromisoformat does from
-    Python 3.11 on, also on Python 3.10. Raises ValueError."""
+    Python 3.11 on, also on Python 3.10. Raises ValueError.
+
+    Once the plugin requires Python 3.11, drop it and ISO_DATETIME for
+    datetime.fromisoformat."""
     match = ISO_DATETIME.fullmatch(isoString.strip())
     if not match:
         return datetime.fromisoformat(isoString)
