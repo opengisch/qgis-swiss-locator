@@ -25,7 +25,7 @@ Standard library only: this module is imported by the CI scripts, outside QGIS.
 """
 
 import os
-from datetime import datetime, UTC
+from datetime import datetime, timezone
 from typing import Any
 
 from swiss_locator.core.constants import PAGES_URL
@@ -65,7 +65,7 @@ class InvalidDataFile(ValueError):
 
 
 def utc_now() -> str:
-    return datetime.now(UTC).strftime(TIMESTAMP_FORMAT)
+    return datetime.now(timezone.utc).strftime(TIMESTAMP_FORMAT)
 
 
 def url(file_name: str) -> str:

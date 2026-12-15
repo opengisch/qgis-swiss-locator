@@ -34,7 +34,7 @@ import os
 import tempfile
 import threading
 from collections.abc import Callable
-from datetime import datetime, timedelta, UTC
+from datetime import datetime, timedelta, timezone
 from typing import Any
 
 from qgis.PyQt.QtCore import QUrl
@@ -271,6 +271,6 @@ class RemoteDataFile:
             checked = datetime.strptime(meta["checked"], spec.TIMESTAMP_FORMAT)
         except (KeyError, TypeError, ValueError):
             return True
-        age = datetime.now(UTC) - checked.replace(tzinfo=UTC)
+        age = datetime.now(timezone.utc) - checked.replace(tzinfo=timezone.utc)
         # a negative age means the clock went backwards
         return not timedelta(0) <= age < self.max_age
