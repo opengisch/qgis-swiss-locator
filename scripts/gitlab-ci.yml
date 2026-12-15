@@ -43,6 +43,14 @@ probe:
 
 harvest:
   timeout: 1h
+  # Again when openCode's infrastructure fails (seen on 2026-12-15), not when
+  # the harvest does: the nightly update on GitHub would then miss the file
+  retry:
+    max: 2
+    when:
+      - runner_system_failure
+      - scheduler_failure
+      - api_failure
   script:
     - src=$(mktemp -d)
     - git clone --depth 1 https://github.com/opengisch/qgis-swiss-locator.git "$src"
