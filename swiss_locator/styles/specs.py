@@ -29,7 +29,8 @@ the user.
         labels: {field: nummer, font: Cadastra, size: 8, visible_from: 5000}
 
 `field` and `categories`, each with a `value` instead of `where`, write the
-rules of a single field.
+rules of a single field. A single rule without `where` draws every feature,
+e.g. the outline of a perimeter.
 """
 
 from __future__ import annotations
@@ -172,8 +173,9 @@ class Rule:
     def parse(cls, data, where: str, field_name: str | None = None) -> Rule:
         if field_name is None:
             _check_keys(data, {"title", "where", "symbol", "z"}, where)
-            conditions = _require(data, "where", where)
-            if not isinstance(conditions, dict) or not conditions:
+            # Without where, every feature: LayerSpec allows it alone only
+            conditions = data.get("where", {})
+            if not isinstance(conditions, dict) or ("where" in data and not conditions):
                 raise SpecError(f"{where}.where: a mapping of fields to values")
         else:
             _check_keys(data, {"title", "value", "symbol", "z"}, where)
@@ -237,6 +239,9 @@ class LayerSpec:
                 Rule.parse(rule, f"{where}.rules[{i}]")
                 for i, rule in enumerate(data["rules"])
             ]
+            # The rules are exclusive: one for every feature is the only one
+            if len(rules) > 1 and any(not rule.where for rule in rules):
+                raise SpecError(f"{where}.rules: a rule without where is the only one")
         else:
             field_name = str(_require(data, "field", where))
             rules = [

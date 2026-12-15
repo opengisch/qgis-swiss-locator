@@ -42,6 +42,8 @@ transfert.
 Deux jeux de données sont dessinés comme sur les plans quand ils sont ajoutés
 en GeoPackage : les points fixes (PFP2, PFA2) avec les symboles de la
 mensuration officielle en Cadastra, sa police, que le plugin apporte, et leur
-numéro à grande échelle ; les cartes de dangers en rouge, bleu, jaune et
-hachuré jaune-blanc, du plus au moins exposé. Les autres jeux de données
-gardent le style que QGIS leur donne.
+numéro à grande échelle ; les cartes de dangers en rouge, bleu, jaune et hachuré
+jaune-blanc, du plus au moins exposé, sur les contours de la zone de relevé et
+des secteurs de danger indicatifs ; leurs autres tables sont dessinées sans
+remplissage. Les autres jeux de données gardent le style que QGIS leur donne, et
+les tables vides d'un fichier sont laissées de côté.
