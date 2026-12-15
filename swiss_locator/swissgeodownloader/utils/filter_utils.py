@@ -40,6 +40,14 @@ def cleanupFilterItems(filterItems: dict):
     return filterItems
 
 
+def isMoreCurrent(file: SgdAsset, other: SgdAsset) -> bool:
+    """Whether a file is more current than another, a file without timestamp
+    (none given, or not valid) being the oldest"""
+    if file.timestamp is None:
+        return False
+    return other.timestamp is None or other.timestamp < file.timestamp
+
+
 def currentFileByBbox(fileList: list[SgdAsset]):
     """Searches for the most current file for each bbox and property
     combination. Creates a dictionary for each unique bbox that contains
@@ -63,7 +71,7 @@ def currentFileByBbox(fileList: list[SgdAsset]):
                 bboxList[bboxKey][propKey] = file
             # Other files with same properties exist: Check if file
             #  timestamp is more current
-            elif propertyDict[propKey].timestamp < file.timestamp:
+            elif isMoreCurrent(file, propertyDict[propKey]):
                 # Replace old file with new file
                 bboxList[bboxKey][propKey] = file
 
@@ -80,7 +88,7 @@ def currentFileByBbox(fileList: list[SgdAsset]):
                     foundSimilar = True
                     # Compare timestamps and replace file if timestamp is
                     #  more current
-                    if propertyDict[propKey].timestamp < file.timestamp:
+                    if isMoreCurrent(file, propertyDict[propKey]):
                         bboxList[savedBboxKey][propKey] = file
                     break
             # Add new bbox entry

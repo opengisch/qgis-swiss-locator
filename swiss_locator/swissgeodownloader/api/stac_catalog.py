@@ -194,16 +194,17 @@ class ApiStacCatalog:
                 raise Exception("User canceled")
 
             # Readout timestamp from the item itself
-            try:
-                timestamp = item.properties().get("datetime")
-                endTimestamp = None
-            except KeyError:
-                # Try to get timestamp from 'start_datetime' and 'end_datetime'
-                timestamp = item.properties().get("start_datetime")
-                endTimestamp = item.properties().get("end_datetime")
-                if not timestamp:
-                    # Extract the mandatory timestamp 'created' instead
-                    timestamp = item.properties().get("created")
+            properties = item.properties()
+            timestamp = properties.get("datetime")
+            endTimestamp = None
+            if not timestamp:
+                # 'datetime' is null when the item covers a period, e.g. the
+                #  statistics of the BFS
+                timestamp = properties.get("start_datetime")
+                endTimestamp = properties.get("end_datetime")
+            if not timestamp:
+                # Extract the mandatory timestamp 'created' instead
+                timestamp = properties.get("created")
 
             additionalAssetProperties = self.stacClient.assetProperties.get(
                 item.id(), {}
