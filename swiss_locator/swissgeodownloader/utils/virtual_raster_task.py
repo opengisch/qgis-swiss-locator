@@ -27,7 +27,9 @@ VIRTUAL_RASTER_FOLDER = "virtual_rasters"
 
 def virtual_raster_file_name(name: str, hrefs: list[str]) -> str:
     """The same files give the same name: streaming them again rewrites it"""
-    digest = hashlib.sha1("\n".join(sorted(hrefs)).encode()).hexdigest()[:10]
+    digest = hashlib.sha1(
+        "\n".join(sorted(hrefs)).encode(), usedforsecurity=False
+    ).hexdigest()[:10]
     stem = re.sub(r"[^\w.-]+", "_", name).strip("_") or "files"
     return f"{stem}_{digest}.vrt"
 
