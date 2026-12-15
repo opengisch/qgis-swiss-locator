@@ -5,12 +5,20 @@ repos:
    - id: ruff
      args: [
        '--fix',
-       '--target-version', 'py311',
+       '--target-version', 'py310',
        '--select', 'E,F,UP,W',
        '--ignore', 'E501',
      ]
    - id: ruff-format
-     args: ['--target-version', 'py311']
+     args: ['--target-version', 'py310']
+
+ # Python 3.10 is the one of QGIS on Ubuntu 22.04 (#213)
+ - repo: https://github.com/netromdk/vermin
+   rev: v1.9.2
+   hooks:
+   - id: vermin
+     files: ^swiss_locator/
+     args: ['--target=3.10-', '--violations', '--no-tips', '--eval-annotations']
 
  - repo: https://github.com/PyCQA/bandit
    rev: 1.9.4

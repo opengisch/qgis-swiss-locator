@@ -7,7 +7,7 @@ import json
 import os
 import tempfile
 import threading
-from datetime import datetime, timedelta, UTC
+from datetime import datetime, timedelta, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from qgis.PyQt.QtTest import QSignalSpy
@@ -30,7 +30,7 @@ def _write(folder, document):
 
 
 def _timestamp(age: timedelta) -> str:
-    return (datetime.now(UTC) - age).strftime(spec.TIMESTAMP_FORMAT)
+    return (datetime.now(timezone.utc) - age).strftime(spec.TIMESTAMP_FORMAT)
 
 
 class TestSpec(unittest.TestCase):
