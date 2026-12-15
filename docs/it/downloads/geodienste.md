@@ -43,5 +43,7 @@ Due set di dati vengono disegnati come sui piani quando sono aggiunti in
 GeoPackage: i punti fissi (PFP2, PFA2) con i simboli della misurazione
 ufficiale in Cadastra, il suo carattere, che il plugin porta con sé, e il loro
 numero ingrandendo; le carte dei pericoli in rosso, blu, giallo e tratteggiato
-giallo-bianco, dal più al meno esposto. Gli altri set di dati mantengono lo
-stile che QGIS dà loro.
+giallo-bianco, dal più al meno esposto, sopra i contorni dell'area di
+rilevamento e delle aree indicative di pericolo; le loro altre tabelle sono
+disegnate senza riempimento. Gli altri set di dati mantengono lo stile che QGIS
+dà loro, e le tabelle vuote di un file sono tralasciate.

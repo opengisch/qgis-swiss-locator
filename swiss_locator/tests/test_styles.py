@@ -6,7 +6,7 @@ import zipfile
 from unittest import mock
 from pathlib import Path
 
-from qgis.PyQt.QtCore import QMetaType, QSize, QThread
+from qgis.PyQt.QtCore import QMetaType, QSize, Qt, QThread
 from qgis.PyQt.QtGui import QColor
 from qgis.core import (
     Qgis,
@@ -88,6 +88,12 @@ GEFAHRENKARTEN = {
         ["elevato", "medio", "basso", "pericolo_residuo", "non_in_pericolo"],
     ),
 }
+# The survey area and the hazard indication areas, drawn as outlines
+OUTLINES = {
+    "de": ("erhebungsgebiet", "gefahrenhinweisgebiet"),
+    "fr": ("zone_de_releve_de_la_cartographie_des_dangers", "secteur_de_danger_indicatif"),
+    "it": ("area_di_rivelamento_della_cartografia_dei_pericoli", "area_indicativa_di_pericolo"),
+}  # fmt: skip
 HAZARDS = [
     "Substantial hazard",
     "Moderate hazard",
@@ -139,10 +145,12 @@ def rules_of(layer: QgsVectorLayer) -> list[str | None]:
             QgsExpressionContextUtils.globalProjectLayerScopes(layer)
         )
         context.setFeature(feature)
+        # Without a filter, a rule draws every feature
         matching = [
             rule.label()
             for rule in rules
-            if QgsExpression(rule.filterExpression()).evaluate(context)
+            if not rule.filterExpression()
+            or QgsExpression(rule.filterExpression()).evaluate(context)
         ]
         if len(matching) > 1:
             raise AssertionError(matching)
@@ -216,6 +224,31 @@ class TestSpecs(unittest.TestCase):
             mistake(data)
             with self.subTest(name):
                 self.assertRaises(SpecError, StyleSpec.parse, data, "x")
+
+    def test_a_rule_for_every_feature(self):
+        """A rule without where draws every feature, alone: the rules are
+        exclusive"""
+
+        def spec(*rules):
+            return {
+                "catalog": "geodienste",
+                "collection": "gefahrenkarten",
+                "layers": {"erhebungsgebiet": {"rules": list(rules)}},
+            }
+
+        every = {
+            "title": {"de": "", "fr": "", "it": "", "en": ""},
+            "symbol": {
+                "type": "fill",
+                "layers": [{"kind": "simple_fill", "color": "#00000000"}],
+            },
+        }
+        some = {**every, "where": {"art": "LFP2"}}
+        layer = StyleSpec.parse(spec(every), "x").layers["erhebungsgebiet"]
+        self.assertEqual(layer.rules[0].where, {})
+        self.assertEqual(layer.fields(), set())
+        self.assertRaises(SpecError, StyleSpec.parse, spec(every, some), "x")
+        self.assertRaises(SpecError, StyleSpec.parse, spec({**every, "where": {}}), "x")
 
     def test_named_after_its_path(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -419,6 +452,59 @@ class TestGefahrenkarten(unittest.TestCase):
         self.assertEqual(hatch.subSymbol().color().name(), "#ffff00")
         self.assertEqual(hatch.lineAngle(), 45)
 
+    def test_outlines_in_each_language(self):
+        """The survey area and the hazard indication areas: their outline,
+        over the map and under the levels"""
+        square = QgsGeometry.fromRect(QgsRectangle(2611000, 1267000, 2611100, 1267100))
+        for language, tables in OUTLINES.items():
+            path = os.path.join(self.tmp.name, f"outlines_{language}.gpkg")
+            for table, title, colour in zip(
+                tables,
+                ["Survey area", "Hazard indication area"],
+                ["#4d4d4d", "#8e44ad"],
+                strict=True,
+            ):
+                layer = write_table(path, table, "Polygon", ["t_id"], [(square, ["1"])])
+                with self.subTest(language=language, table=table):
+                    self.assertTrue(
+                        style_layer(layer, "geodienste", "gefahrenkarten", "en")
+                    )
+                    self.assertEqual(rules_of(layer), [title])
+                    fill = layer.renderer().rootRule().children()[0].symbol()
+                    self.assertEqual(fill.symbolLayer(0).color().alpha(), 0)
+                    self.assertEqual(fill.symbolLayer(0).strokeColor().name(), colour)
+
+    def test_other_tables_hollow(self):
+        """A table the spec does not style, e.g. an intensity, drawn hollow:
+        its fill would hide the levels. Points are left as they are."""
+        square = QgsGeometry.fromRect(QgsRectangle(2611000, 1267000, 2611100, 1267100))
+        path = os.path.join(self.tmp.name, "intensities.gpkg")
+        layer = write_table(
+            path,
+            "intensitaet_pro_prozessquelle",
+            "Polygon",
+            ["t_id"],
+            [(square, ["1"])],
+        )
+        colour = layer.renderer().symbol().color().name()
+        self.assertFalse(style_layer(layer, "geodienste", "gefahrenkarten", "en"))
+        fill = layer.renderer().symbol().symbolLayer(0)
+        self.assertEqual(fill.brushStyle(), Qt.BrushStyle.NoBrush)
+        self.assertEqual(fill.strokeColor().name(), colour)
+        points = write_table(
+            path, "punkte", "Point", ["t_id"], [(QgsGeometry.fromPointXY(POINT), ["1"])]
+        )
+        symbol = points.renderer().symbol().clone()
+        self.assertFalse(style_layer(points, "geodienste", "gefahrenkarten", "en"))
+        self.assertEqual(points.renderer().symbol().color(), symbol.color())
+        # Not for a collection without a spec
+        other = write_table(path, "other", "Polygon", ["t_id"], [(square, ["1"])])
+        self.assertFalse(style_layer(other, "geodienste", "wildruhezonen", "en"))
+        self.assertNotEqual(
+            other.renderer().symbol().symbolLayer(0).brushStyle(),
+            Qt.BrushStyle.NoBrush,
+        )
+
 
 class TestStyledWhenAdded(unittest.TestCase):
     """The layers of a file downloaded are styled from the style of its
@@ -456,6 +542,45 @@ class TestStyledWhenAdded(unittest.TestCase):
             (layer,) = task.layerList
             self.assertIsInstance(layer.renderer(), QgsRuleBasedRenderer)
             self.assertEqual(layer.thread(), QThread.currentThread())
+
+    def test_empty_tables_left_out(self):
+        """Most of the twelve tables of the hazard maps of a canton are empty:
+        no layer for them"""
+        with tempfile.TemporaryDirectory() as folder:
+            gpkg = os.path.join(folder, "gefahrenkarten_v1_3_AI_2056.gpkg")
+            square = QgsGeometry.fromRect(
+                QgsRectangle(2611000, 1267000, 2611100, 1267100)
+            )
+            write_table(gpkg, "erhebungsgebiet", "Polygon", ["t_id"], [])
+            write_table(
+                gpkg,
+                "synoptisches_gefahrengebiet",
+                "Polygon",
+                ["maximale_gefahrenstufe"],
+                [(square, ["mittel"])],
+            )
+            write_table(gpkg, "intensitaet_pro_prozessquelle", "Polygon", ["t_id"], [])
+            path = os.path.join(folder, "gefahrenkarten_v1_3_AI_gpkg_lv95.zip")
+            with zipfile.ZipFile(path, "w") as zf:
+                zf.write(gpkg, "geopackage/gefahrenkarten_v1_3_AI_2056.gpkg")
+            mediaType = ApiGeodienste().mediaType("geopackage_zip", "application/zip")
+            asset = SgdAsset(
+                "geopackage_zip",
+                QgsStacAsset(
+                    f"https://x/AI/deu/{os.path.basename(path)}", "", "", mediaType, []
+                ),
+            )
+            asset.path = path
+            asset.catalogId = "geodienste"
+            asset.collectionId = "gefahrenkarten"
+
+            task = QgisLayerCreatorTask("test", [asset])
+            self.assertTrue(task.run())
+            task.finished(True)
+            self.assertEqual(
+                [layer.name() for layer in task.layerList],
+                ["synoptisches_gefahrengebiet"],
+            )
 
     def test_added_unstyled_when_the_style_fails(self):
         with tempfile.TemporaryDirectory() as folder:

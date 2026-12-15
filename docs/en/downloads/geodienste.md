@@ -42,4 +42,6 @@ Two datasets are drawn as on the plans when added as GeoPackage: the fixed
 points (LFP2, HFP2) with the symbols of the official survey in Cadastra, its
 font, which the plugin brings along, and their number when zoomed in; the
 hazard maps in red, blue, yellow and yellow-white hatched, from the most to the
-least exposed. The other datasets keep the style QGIS gives them.
+least exposed, over the outlines of the survey area and of the hazard indication
+areas; their other tables are drawn hollow. The other datasets keep the style
+QGIS gives them, and the empty tables of a file are left out.

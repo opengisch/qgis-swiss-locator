@@ -23,6 +23,7 @@ from qgis.core import (
     QgsProviderRegistry,
     QgsRuleBasedRenderer,
     QgsSimpleFillSymbolLayer,
+    QgsSingleSymbolRenderer,
     QgsSimpleLineSymbolLayer,
     QgsSimpleMarkerSymbolLayer,
     QgsSymbol,
@@ -64,12 +65,16 @@ def style_layer(
     """Style a layer of a file of a collection from its spec, if the spec has
     the table of the layer, in the language of the file, and the fields it
     reads, which a Shapefile shortens. The legend in `language`, that of the
-    plugin by default. Return whether the layer was styled."""
+    plugin by default. Return whether the layer was styled.
+
+    The polygons of a table of the collection the spec does not style are
+    drawn hollow: the fill QGIS gives them would hide the styled layers."""
     spec = spec_for(catalog_id, collection_id)
     if spec is None or not isinstance(layer, QgsVectorLayer):
         return False
     found = spec.layer_of_table(table_name(layer))
     if found is None:
+        draw_hollow(layer)
         return False
     layer_spec, names = found
     missing = {names.field(name) for name in layer_spec.fields()} - set(
@@ -91,6 +96,23 @@ def style_layer(
         )
         layer.setLabelsEnabled(True)
     return True
+
+
+def draw_hollow(layer: QgsVectorLayer):
+    """The polygons of a layer as their outline, in the colour QGIS gave them"""
+    renderer = layer.renderer()
+    if layer.geometryType() != Qgis.GeometryType.Polygon or not isinstance(
+        renderer, QgsSingleSymbolRenderer
+    ):
+        return
+    symbol = renderer.symbol()
+    for i in range(symbol.symbolLayerCount()):
+        symbol_layer = symbol.symbolLayer(i)
+        if isinstance(symbol_layer, QgsSimpleFillSymbolLayer):
+            symbol_layer.setStrokeColor(symbol_layer.fillColor())
+            symbol_layer.setStrokeWidth(0.4)
+            symbol_layer.setBrushStyle(Qt.BrushStyle.NoBrush)
+    layer.triggerRepaint()
 
 
 def table_name(layer: QgsMapLayer) -> str:

@@ -5,7 +5,9 @@
 # of the Naturgefahrenanalyse of St. Gallen draws it, p. 12.
 #
 # Model Gefahrenkartierung_V1_3 (ID 166.1): the synoptic map, the highest level
-# of all processes, and the map of each main process.
+# of all processes, and the map of each main process, over the outlines of the
+# survey area and of the hazard indication areas. The other tables, e.g. the
+# intensities, are drawn hollow: their fill would hide the levels.
 
 catalog: geodienste
 collection: gefahrenkarten
@@ -15,6 +17,8 @@ translations:
     tables:
       synoptisches_gefahrengebiet: secteur_de_danger_synoptique
       gefahrengebiet: secteur_de_danger
+      erhebungsgebiet: zone_de_releve_de_la_cartographie_des_dangers
+      gefahrenhinweisgebiet: secteur_de_danger_indicatif
     fields:
       maximale_gefahrenstufe: degre_de_danger_maximal
       gefahrenstufe: degre_de_danger
@@ -23,6 +27,8 @@ translations:
     tables:
       synoptisches_gefahrengebiet: area_di_pericolo_sinottica
       gefahrengebiet: area_di_pericolo
+      erhebungsgebiet: area_di_rivelamento_della_cartografia_dei_pericoli
+      gefahrenhinweisgebiet: area_indicativa_di_pericolo
     fields:
       maximale_gefahrenstufe: grado_di_pericolo_massimo
       gefahrenstufe: grado_di_pericolo
@@ -67,3 +73,20 @@ layers:
     opacity: 0.6
     field: gefahrenstufe
     categories: *levels
+  # Where the hazards were assessed: a canton is often a single one, its fill
+  #  would cover the map
+  erhebungsgebiet:
+    rules:
+      - title: {de: Erhebungsgebiet, fr: Zone de relevé, it: Area di rilevamento, en: Survey area}
+        symbol:
+          type: fill
+          layers:
+            - {kind: simple_fill, color: "#00000000", stroke_color: "#4d4d4d", stroke_width: 0.5}
+  # Where a hazard is indicated, assessed or not: under the levels
+  gefahrenhinweisgebiet:
+    rules:
+      - title: {de: Gefahrenhinweisgebiet, fr: Secteur de danger indicatif, it: Area indicativa di pericolo, en: Hazard indication area}
+        symbol:
+          type: fill
+          layers:
+            - {kind: simple_fill, color: "#00000000", stroke_color: "#8e44ad", stroke_width: 0.3}

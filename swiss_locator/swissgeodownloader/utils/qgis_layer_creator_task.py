@@ -147,8 +147,14 @@ def layersOfZippedDatasets(zipPath: str) -> list[QgsVectorLayer | QgsRasterLayer
     layers = []
     for dataset in zippedDatasets(zipPath):
         member = dataset.removeprefix(f"/vsizip/{zipPath}/")
-        for sublayer in QgsProviderRegistry.instance().querySublayers(dataset):
+        for sublayer in QgsProviderRegistry.instance().querySublayers(
+            dataset, Qgis.SublayerQueryFlag.CountFeatures
+        ):
             if sublayer.type() not in (Qgis.LayerType.Vector, Qgis.LayerType.Raster):
+                continue
+            # An empty table, e.g. most of the twelve of the hazard maps of
+            #  geodienste.ch: a layer would only lengthen the list
+            if sublayer.featureCount() == 0:
                 continue
             layer = sublayer.toLayer(options)
             if layer and layer.isValid():
