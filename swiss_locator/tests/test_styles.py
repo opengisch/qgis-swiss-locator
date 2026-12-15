@@ -122,9 +122,11 @@ def write_table(path: str, table: str, geometry: str, fields, rows) -> QgsVector
     error = QgsVectorFileWriter.writeAsVectorFormatV3(
         memory, path, QgsCoordinateTransformContext(), options
     )
-    assert error[0] == QgsVectorFileWriter.WriterError.NoError, error
+    if error[0] != QgsVectorFileWriter.WriterError.NoError:
+        raise AssertionError(error)
     layer = QgsVectorLayer(f"{path}|layername={table}", table, "ogr")
-    assert layer.isValid()
+    if not layer.isValid():
+        raise AssertionError(f"{path}|layername={table} is not valid")
     return layer
 
 
@@ -142,7 +144,8 @@ def rules_of(layer: QgsVectorLayer) -> list[str | None]:
             for rule in rules
             if QgsExpression(rule.filterExpression()).evaluate(context)
         ]
-        assert len(matching) <= 1, matching
+        if len(matching) > 1:
+            raise AssertionError(matching)
         titles.append(matching[0] if matching else None)
     return titles
 

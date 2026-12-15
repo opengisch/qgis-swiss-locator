@@ -412,7 +412,7 @@ class TestLocatorFilterSTAC(unittest.TestCase):
         )
         with (
             mock.patch.object(
-                swiss_locator_filter_stac, "get_save_location", return_value="/tmp/x"
+                swiss_locator_filter_stac, "get_save_location", return_value="/data/x"
             ),
             mock.patch.object(swiss_locator_filter_stac, "FileDownloads") as downloads,
             mock.patch.object(
@@ -420,7 +420,7 @@ class TestLocatorFilterSTAC(unittest.TestCase):
             ) as progress,
         ):
             _filter.download_asset(asset)
-        downloads.assert_called_once_with([asset], "/tmp/x", _filter)
+        downloads.assert_called_once_with([asset], "/data/x", _filter)
         downloads.return_value.start.assert_called_once_with()
         self.assertEqual(progress.call_args[0][2], "Wildruhezonen")
 
@@ -575,7 +575,7 @@ class TestLocatorFilterSTAC(unittest.TestCase):
             "wildruhezonen", "Wildruhezonen", "", "", "", "", formats=formats
         )
 
-    def _received(self, _filter, files, asset_format, folder="/tmp/downloads"):
+    def _received(self, _filter, files, asset_format, folder="/data/downloads"):
         """The file list of the map extent received: return the files
         downloaded, None if not"""
         task = mock.Mock(output={"files": files})
@@ -904,7 +904,7 @@ class TestLocatorFilterSTAC(unittest.TestCase):
 
     def test_virtual_raster_location_asked_if_project_not_saved(self):
         files = self._streamed_tiles(2)
-        task, _, _ = self._stream(files, project_dir="", saved_as="/tmp/x/alti")
+        task, _, _ = self._stream(files, project_dir="", saved_as="/data/x/alti")
         parent, title, default, file_filter = self.save_dialog.call_args[0]
         self.assertEqual(title, "Save the virtual raster of the 2 files")
         file_name = virtual_raster_file_name(
@@ -913,7 +913,7 @@ class TestLocatorFilterSTAC(unittest.TestCase):
         self.assertEqual(default, os.path.join(os.path.expanduser("~"), file_name))
         self.assertEqual(file_filter, "Virtual rasters (*.vrt)")
         # With its extension
-        self.assertEqual(task.call_args[0][2], "/tmp/x/alti.vrt")
+        self.assertEqual(task.call_args[0][2], "/data/x/alti.vrt")
 
     def test_virtual_raster_location_asked_if_set(self):
         """In the folder of the project first"""
@@ -934,9 +934,9 @@ class TestLocatorFilterSTAC(unittest.TestCase):
         with mock.patch.object(
             swiss_locator_filter_stac.os, "access", return_value=False
         ):
-            task, _, _ = self._stream(files, saved_as="/tmp/x/alti.vrt")
+            task, _, _ = self._stream(files, saved_as="/data/x/alti.vrt")
         self.save_dialog.assert_called_once()
-        self.assertEqual(task.call_args[0][2], "/tmp/x/alti.vrt")
+        self.assertEqual(task.call_args[0][2], "/data/x/alti.vrt")
 
     def test_not_streamed_without_virtual_raster_location(self):
         task, create, _ = self._stream(self._streamed_tiles(2), project_dir="")
