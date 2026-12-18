@@ -24,6 +24,7 @@ nav:
       - Couches WMS: layers/wms.md
       - Couches WMTS: layers/wmts.md
       - Fonds de plan: layers/base-maps.md
+      - Vue 3D: layers/3d.md
   - Télécharger des données (STAC):
       - swisstopo: downloads/swisstopo.md
       - geodienste.ch: downloads/geodienste.md

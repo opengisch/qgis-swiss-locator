@@ -12,6 +12,7 @@ di QGIS, come su [map.geo.admin.ch](https://map.geo.admin.ch), per trovare:
 - **layer** del geoportale federale e dei servizi cantonali referenziati da
   [opendata.swiss](https://opendata.swiss), come WMS o WMTS;
 - **mappe di base** di swisstopo, in tile vettoriali;
+- il terreno, gli edifici e gli alberi di swisstopo in una **vista 3D**;
 - **oggetti** dei layer del geoportale, come una fermata dei trasporti pubblici
   o una capanna alpina;
 - **file da scaricare** dai cataloghi dei dati del geoportale, di

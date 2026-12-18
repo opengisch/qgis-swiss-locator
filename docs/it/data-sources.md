@@ -5,10 +5,11 @@ cantoni. Richiede una connessione a Internet.
 
 | Servizio | Usato da |
 |----------|----------|
-| [api3.geo.admin.ch](https://api3.geo.admin.ch) | località, geocodifica, layer, oggetti, profilo altimetrico |
+| [api3.geo.admin.ch](https://api3.geo.admin.ch) | località, geocodifica, layer, oggetti, profilo altimetrico, vista 3D |
 | [wms.geo.admin.ch](https://wms.geo.admin.ch) | layer |
 | [wmts.geo.admin.ch](https://wmts.geo.admin.ch) | layer WMTS |
 | [vectortiles.geo.admin.ch](https://vectortiles.geo.admin.ch) | mappe di base |
+| [3d.geo.admin.ch](https://3d.geo.admin.ch) | vista 3D |
 | [data.geo.admin.ch](https://data.geo.admin.ch) | download di dati |
 | [geodienste.ch](https://geodienste.ch) | download di dati |
 | [viageo.ch](https://viageo.ch) | download di dati |

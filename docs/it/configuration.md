@@ -8,8 +8,8 @@ elencata con il suo prefisso:
 - **Abilitato**: deselezionarlo per disattivare la ricerca;
 - **Predefinito**: se selezionato, la ricerca viene eseguita senza prefisso;
 - **Prefisso**: può essere modificato;
-- il pulsante a destra apre la configurazione del plugin (le mappe di base non
-  ne hanno).
+- il pulsante a destra apre la configurazione del plugin (le mappe di base e la
+  vista 3D non ne hanno).
 
 Il download di dati ha una ricerca per catalogo, con lo stesso prefisso:
 **Download di file STAC del Geoportale svizzero**, più
@@ -36,7 +36,7 @@ descritte sopra.
     fumetto sopra la mappa. Richiede la libreria QtWebKit, che QGIS 4 non ha:
     in tal caso l'opzione è disattivata.
 
-Ogni ricerca, tranne le mappe di base, ha la sua scheda:
+Ogni ricerca, tranne le mappe di base e la vista 3D, ha la sua scheda:
 
 **Priorità del filtro**
 :   L'ordine dei risultati delle ricerche nella barra di localizzazione.

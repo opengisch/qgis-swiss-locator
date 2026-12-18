@@ -14,6 +14,7 @@ und finden Sie:
   auf [opendata.swiss](https://opendata.swiss) referenziert sind, als WMS oder
   WMTS;
 - **Basiskarten** von swisstopo, als Vektorkacheln;
+- Gelände, Gebäude und Bäume von swisstopo in einer **3D-Ansicht**;
 - **Objekte** aus den Layern des Geoportals, etwa eine Haltestelle des
   öffentlichen Verkehrs oder eine Berghütte;
 - **Dateien zum Herunterladen** aus den Datenkatalogen des Geoportals, von

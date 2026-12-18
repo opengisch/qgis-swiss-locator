@@ -9,7 +9,7 @@ dort mit ihrem Präfix aufgeführt:
 - **Voreinstellung**: wenn aktiviert, läuft die Suche ohne ihr Präfix;
 - **Präfix**: lässt sich ändern;
 - die Schaltfläche rechts öffnet die Konfiguration des Plugins (die Basiskarten
-  haben keine).
+  und die 3D-Ansicht haben keine).
 
 Das Herunterladen von Daten hat eine Suche pro Katalog, mit demselben Präfix:
 **Schweizer Geoportal STAC Datei-Download**, dazu
@@ -35,7 +35,7 @@ den obigen Optionen.
     in einer Sprechblase über der Karte an. Dafür ist die Bibliothek QtWebKit
     nötig, die QGIS 4 nicht enthält: Die Option ist dann ausgegraut.
 
-Jede Suche, ausser den Basiskarten, hat ihren eigenen Reiter:
+Jede Suche, ausser den Basiskarten und der 3D-Ansicht, hat ihren eigenen Reiter:
 
 **Filterpriorität**
 :   Die Reihenfolge, in der die Resultate der Suchen in der Suchleiste

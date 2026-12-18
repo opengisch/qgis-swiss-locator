@@ -44,6 +44,7 @@ mit einem Präfix und einem Leerzeichen, um nur eine davon auszuführen:
 | `chl` | [WMS-Layer](layers/wms.md), aus dem Geoportal und von opendata.swiss |
 | `chw` | [WMTS-Layer](layers/wmts.md) |
 | `chb` | [Basiskarten](layers/base-maps.md), als Vektorkacheln |
+| `ch3` | [3D-Ansicht](layers/3d.md), Gelände, Gebäude und Bäume von swisstopo |
 | `chf` | [Objekte](search/features.md) |
 | `chd` | [Daten herunterladen](downloads/swisstopo.md), vom Geoportal, von geodienste.ch, von viageo.ch und von Basel-Stadt |
 

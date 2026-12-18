@@ -42,6 +42,7 @@ QGIS. Iniziare con un prefisso seguito da uno spazio per eseguirne una sola:
 | `chl` | [Layer WMS](layers/wms.md), del geoportale e di opendata.swiss |
 | `chw` | [Layer WMTS](layers/wmts.md) |
 | `chb` | [Mappe di base](layers/base-maps.md), in tile vettoriali |
+| `ch3` | [Vista 3D](layers/3d.md), il terreno, gli edifici e gli alberi di swisstopo |
 | `chf` | [Oggetti](search/features.md) |
 | `chd` | [Scaricare dati](downloads/swisstopo.md), dal geoportale, da geodienste.ch, da viageo.ch e da Basilea Città |
 

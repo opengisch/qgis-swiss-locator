@@ -13,6 +13,7 @@ de QGIS, comme sur [map.geo.admin.ch](https://map.geo.admin.ch), et trouvez :
 - des **couches** du géoportail fédéral et des services cantonaux référencés
   par [opendata.swiss](https://opendata.swiss), en WMS ou en WMTS;
 - les **fonds de plan** de swisstopo, en tuiles vectorielles;
+- le terrain, les bâtiments et les arbres de swisstopo dans une **vue 3D**;
 - des **objets** des couches du géoportail, comme un arrêt de transports
   publics ou une cabane de montagne;
 - des **fichiers à télécharger** des catalogues de données du géoportail, de

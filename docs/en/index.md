@@ -12,6 +12,7 @@ of QGIS, as you would on [map.geo.admin.ch](https://map.geo.admin.ch), and find:
 - **map layers** of the federal geoportal and of the cantonal services
   referenced by [opendata.swiss](https://opendata.swiss), as WMS or WMTS;
 - **base maps** of swisstopo, as vector tiles;
+- the terrain, the buildings and the trees of swisstopo in a **3D view**;
 - **features** of the layers of the geoportal, such as a public transport stop
   or a mountain hut;
 - **files to download** from the data catalogues of the geoportal, of

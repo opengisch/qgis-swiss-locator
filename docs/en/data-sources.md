@@ -5,10 +5,11 @@ and of the cantons. It needs an internet connection.
 
 | Service | Used by |
 |---------|---------|
-| [api3.geo.admin.ch](https://api3.geo.admin.ch) | locations, geocoding, WMS layers, features, elevation profile |
+| [api3.geo.admin.ch](https://api3.geo.admin.ch) | locations, geocoding, WMS layers, features, elevation profile, 3D view |
 | [wms.geo.admin.ch](https://wms.geo.admin.ch) | WMS layers |
 | [wmts.geo.admin.ch](https://wmts.geo.admin.ch) | WMTS layers |
 | [vectortiles.geo.admin.ch](https://vectortiles.geo.admin.ch) | base maps |
+| [3d.geo.admin.ch](https://3d.geo.admin.ch) | 3D view |
 | [data.geo.admin.ch](https://data.geo.admin.ch) | downloads |
 | [geodienste.ch](https://geodienste.ch) | downloads |
 | [viageo.ch](https://viageo.ch) | downloads |

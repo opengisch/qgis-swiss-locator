@@ -10,7 +10,7 @@ l'extension y est listée, avec son préfixe :
   préfixe;
 - **Préfixe** : peut être modifié;
 - le bouton de droite ouvre la configuration de l'extension (les fonds de plan
-  n'en ont pas).
+  et la vue 3D n'en ont pas).
 
 Le téléchargement de données a une recherche par catalogue, avec le même
 préfixe : **Téléchargement de fichiers STAC du géoportail suisse**, plus
@@ -37,7 +37,7 @@ les options ci-dessus.
     une bulle au-dessus de la carte. L'option nécessite la bibliothèque
     QtWebKit, que QGIS 4 n'a pas : elle y est alors grisée.
 
-Chaque recherche, sauf les fonds de plan, a son onglet :
+Chaque recherche, sauf les fonds de plan et la vue 3D, a son onglet :
 
 **Priorité du filtre**
 :   L'ordre des résultats des recherches dans la barre de localisation.

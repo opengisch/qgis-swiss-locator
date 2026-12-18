@@ -107,6 +107,7 @@ nav:
       - WMS layers: layers/wms.md
       - WMTS layers: layers/wmts.md
       - Base maps: layers/base-maps.md
+      - 3D view: layers/3d.md
   - Downloading data (STAC):
       - swisstopo: downloads/swisstopo.md
       - geodienste.ch: downloads/geodienste.md

@@ -40,6 +40,7 @@ Start with a prefix and a space to run only one of them:
 | `chl` | [WMS layers](layers/wms.md), from the geoportal and opendata.swiss |
 | `chw` | [WMTS layers](layers/wmts.md) |
 | `chb` | [Base maps](layers/base-maps.md), as vector tiles |
+| `ch3` | [3D view](layers/3d.md), the terrain, buildings and trees of swisstopo |
 | `chf` | [Features](search/features.md) |
 | `chd` | [Downloading data](downloads/swisstopo.md), from the geoportal, geodienste.ch, viageo.ch and Basel-Stadt |
 

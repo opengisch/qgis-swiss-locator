@@ -507,6 +507,52 @@ def shot_base_maps():
     save("base-maps-result")
 
 
+def shot_scene_3d():
+    background(view=BERN)
+    search("ch3 ")
+    index = find_result(data="Scene3DResult")
+    save("scene-3d-search", markers=[select(index)])
+    close_locator()
+
+
+def shot_scene_3d_view():
+    """Not in SHOTS: with the software OpenGL of Xvfb, the 3D view takes more
+    memory than Docker Desktop gives by default, QGIS is killed. Take it on
+    its own: SCREENSHOTS_ONLY=scene_3d_view"""
+    from qgis._3d import Qgs3DMapScene
+
+    background(view=BERN)
+    search("ch3 ")
+    trigger(find_result(data="Scene3DResult"))
+    title = "Swiss 3D view"
+    canvas_3d = iface.mapCanvases3D()[0]
+    # QGIS 4 opens a new 3D view in a window of its own
+    window = next(w for w in QApplication.topLevelWidgets() if w.windowTitle() == title)
+    window.resize(WINDOW_SIZE)
+    window.move(0, 0)
+    window.raise_()
+    scene = canvas_3d.scene()
+    # Software OpenGL, emulated on Apple silicon: slow
+    wait_until(
+        lambda: (
+            scene.sceneState() == Qgs3DMapScene.SceneState.Ready
+            and scene.totalPendingJobsCount() == 0
+        ),
+        timeout=300_000,
+        step=1000,
+    )
+    wait(5000)
+    # The 3D view draws with OpenGL, which a grab of the window misses: grab
+    # the screen of Xvfb where the window is
+    pixmap = QApplication.primaryScreen().grabWindow(0).copy(window.geometry())
+    os.makedirs(OUTPUT, exist_ok=True)
+    path = os.path.join(OUTPUT, "scene-3d-view.png")
+    pixmap.save(path)
+    _compress(path)
+    log("  saved scene-3d-view.png")
+    iface.closeMapCanvas3D(title)
+
+
 def shot_features():
     from swiss_locator.core.settings import Settings
 
@@ -748,6 +794,7 @@ SHOTS = {
     "layers": shot_layers,
     "wmts": shot_wmts,
     "base_maps": shot_base_maps,
+    "scene_3d": shot_scene_3d,
     "features": shot_features,
     "downloads": shot_downloads,
     "downloads_viageo": shot_downloads_viageo,
@@ -773,7 +820,10 @@ def main():
     wait(2000)
 
     failures = []
-    for name, shot in SHOTS.items():
+    shots = dict(SHOTS)
+    if "scene_3d_view" in ONLY:
+        shots["scene_3d_view"] = shot_scene_3d_view
+    for name, shot in shots.items():
         if ONLY and name not in ONLY:
             continue
         log(name)

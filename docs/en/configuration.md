@@ -9,7 +9,7 @@ with its prefix:
 - **Default**: when checked, the search runs without its prefix;
 - **Prefix**: can be changed;
 - the button on the right opens the configuration of the plugin (the base maps
-  have none).
+  and the 3D view have none).
 
 Downloading data has one search per catalogue, with the same prefix:
 **Swiss Geoportal STAC file download**, plus
@@ -35,7 +35,7 @@ options above.
     bubble over the map. It needs the QtWebKit library, which QGIS 4 does not
     have: the option is then greyed out.
 
-Each search, but the base maps, has its tab:
+Each search, but the base maps and the 3D view, has its tab:
 
 **Filter priority**
 :   The order of the results of the searches in the locator bar.

@@ -44,6 +44,7 @@ celles de QGIS. Commencez par un préfixe et un espace pour n'en lancer qu'une :
 | `chl` | [Couches WMS](layers/wms.md), du géoportail et d'opendata.swiss |
 | `chw` | [Couches WMTS](layers/wmts.md) |
 | `chb` | [Fonds de plan](layers/base-maps.md), en tuiles vectorielles |
+| `ch3` | [Vue 3D](layers/3d.md), le terrain, les bâtiments et les arbres de swisstopo |
 | `chf` | [Objets](search/features.md) |
 | `chd` | [Télécharger des données](downloads/swisstopo.md), du géoportail, de geodienste.ch, de viageo.ch et de Bâle-Ville |
 
