@@ -182,6 +182,62 @@ class TestProcessItems(unittest.TestCase):
         )
 
 
+def rawTilePage(collection: str, number: int, nextUrl: str | None) -> dict:
+    """A page of the items of a collection as the server sends it: a tile of
+    SWISSIMAGE 10 cm, its resolution only in the raw asset"""
+    name = f"{collection}-{number}"
+    return {
+        "features": [
+            {
+                "id": name,
+                "bbox": [7.0, 46.0, 7.1, 46.1],
+                "properties": {"datetime": "2020-01-01T00:00:00Z"},
+                "assets": {
+                    f"{name}.tif": {
+                        "href": f"https://example.com/{name}.tif",
+                        "type": "image/tiff; application=geotiff",
+                        "gsd": 0.1,
+                    }
+                },
+            }
+        ],
+        "links": [{"rel": "next", "href": nextUrl}] if nextUrl else [],
+    }
+
+
+class TestGetFileList(unittest.TestCase):
+    def test_file_lists_at_once(self):
+        """The locator shares its catalogs: a file list requested while
+        another one is received keeps the resolution of its files, which
+        tells the formats to download apart."""
+        catalog = ApiViageo()
+        bbox = [7.0, 46.0, 8.0, 47.0]
+        other = {}
+
+        def fetch(task, url, *args, **kwargs):
+            url = url.toString() if hasattr(url, "toString") else url
+            if "collections/second" in url:
+                return rawTilePage("second", 1, None)
+            if url == "https://example.com/first/page2":
+                # As another task would, between the pages of the first
+                other.update(catalog.getFileList(FakeTask(), "second", bbox))
+                return rawTilePage("first", 2, None)
+            return rawTilePage("first", 1, "https://example.com/first/page2")
+
+        with mock.patch(
+            "swiss_locator.swissgeodownloader.api.stac_client.fetch", fetch
+        ):
+            first = catalog.getFileList(FakeTask(), "first", bbox)
+
+        self.assertEqual(
+            [(f.id, f.resolution) for f in first["files"]],
+            [("first-1.tif", "0.1"), ("first-2.tif", "0.1")],
+        )
+        self.assertEqual(
+            [(f.id, f.resolution) for f in other["files"]], [("second-1.tif", "0.1")]
+        )
+
+
 class TestGeodienste(unittest.TestCase):
     def test_language(self):
         """The catalog in German, French or Italian, in German otherwise"""

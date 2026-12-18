@@ -41,7 +41,6 @@ class STACClient:
     def __init__(self, url):
         self.url = url
         self.controller = QgsStacController()
-        self.assetProperties = {}
 
     def fetchCollections(
         self, task: QgsTask, params: dict = None
@@ -128,23 +127,28 @@ class STACClient:
         task: QgsTask,
         collectionId: str,
         params: dict = None,
-        requestAdditionalProperties: bool = False,
+        assetProperties: dict | None = None,
     ) -> list[QgsStacItem]:
-        """Fetch items from a collection."""
+        """Fetch items from a collection. With assetProperties, the items are
+        parsed from the raw response, and the properties of their assets the
+        STAC controller does not parse are added to it, by item id and asset id.
+        A dict of the caller, not of the client: the catalogs of the locator
+        are shared, and several file lists of one can be requested at once."""
 
         url = createUrl(f"{self.url}/collections/{collectionId}/items", params)
         errorMsg = ""
         items: list[QgsStacItem] = []
-        self.assetProperties = {}
 
         while url:
             if task.isCanceled():
                 raise Exception("User canceled")
 
-            if requestAdditionalProperties:
+            if assetProperties is not None:
                 rawStacItemResponse: dict = fetch(task, url)
 
-                requestedItems = self._parseItems(task, rawStacItemResponse)
+                requestedItems = self._parseItems(
+                    task, rawStacItemResponse, assetProperties
+                )
                 url = next(
                     (
                         link["href"]
@@ -173,7 +177,7 @@ class STACClient:
         return items
 
     def _parseItems(
-        self, task: QgsTask, rawStacItemResponse: dict
+        self, task: QgsTask, rawStacItemResponse: dict, assetProperties: dict
     ) -> list[QgsStacItem]:
         """Parse the raw json response from the stac api into a list of items
         and assets. This is necessary because the STAC controller does not parse
@@ -199,7 +203,7 @@ class STACClient:
                 bbox,
             )
             assets = {}
-            self.assetProperties[item.id()] = {}
+            assetProperties[item.id()] = {}
             for assetId in rawItem.get("assets"):
                 rawAsset = rawItem["assets"][assetId]
                 asset = QgsStacAsset(
@@ -215,7 +219,7 @@ class STACClient:
                 #   separately
                 for k in ["href", "title", "description", "type"]:
                     rawAsset.pop(k, None)
-                self.assetProperties[item.id()][assetId] = rawAsset
+                assetProperties[item.id()][assetId] = rawAsset
 
             item.setAssets(assets)
             parsedItems.append(item)
