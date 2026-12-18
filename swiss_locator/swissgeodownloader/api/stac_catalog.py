@@ -166,20 +166,29 @@ class ApiStacCatalog:
         """Request a list of available files that are within a bounding box.
         Analyse the received list and extract file properties."""
 
+        assetProperties = {}
         try:
             stacItemsResponse = self.stacClient.fetchItems(
-                task, collectionId, {"bbox": bbox}, True
+                task, collectionId, {"bbox": bbox}, assetProperties
             )
         except Exception as e:
             msg = self.tr("Error when requesting file list - Unexpected API response")
             task.exception = f"{msg}: {task.exception or e}"
             raise Exception(task.exception)
 
-        return self._processItems(stacItemsResponse, task, collectionId)
+        return self._processItems(
+            stacItemsResponse, task, collectionId, assetProperties
+        )
 
     def _processItems(
-        self, stacItemResponse: list[QgsStacItem], task: QgsTask, collectionId: str
+        self,
+        stacItemResponse: list[QgsStacItem],
+        task: QgsTask,
+        collectionId: str,
+        assetProperties: dict | None = None,
     ) -> dict:
+        """The files of the items and the values to filter them by.
+        assetProperties: those of fetchItems(), by item id and asset id"""
         filterItems = {
             "filetype": [],
             "category": [],
@@ -205,9 +214,7 @@ class ApiStacCatalog:
                     # Extract the mandatory timestamp 'created' instead
                     timestamp = item.properties().get("created")
 
-            additionalAssetProperties = self.stacClient.assetProperties.get(
-                item.id(), {}
-            )
+            additionalAssetProperties = (assetProperties or {}).get(item.id(), {})
             # Save all files and their properties
             for assetId, asset in item.assets().items():
                 if task.isCanceled():
