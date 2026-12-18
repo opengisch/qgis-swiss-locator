@@ -144,7 +144,7 @@ class ConfigDialog(QDialog, DialogUi):
         if sb_stac is not None:
             sbw_stac = QgsSettingsIntegerSpinBoxWrapper(
                 sb_stac,
-                self.settings.filters[filter_type.value]["limit_files_per_result"],
+                self.settings.filters[FilterType.STAC.value]["limit_files_per_result"],
             )
             self.wrappers.append(sbw_stac)
         stac_settings = self.settings.filters[FilterType.STAC.value]

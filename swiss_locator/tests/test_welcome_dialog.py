@@ -1,12 +1,15 @@
+from enum import Enum
 from unittest import mock
 
 from qgis.PyQt.QtCore import QCoreApplication
-from qgis.PyQt.QtWidgets import QDialog
+from qgis.PyQt.QtWidgets import QDialog, QSpinBox
 from qgis.testing import start_app, unittest
 from qgis.testing.mocked import get_iface
 
+from swiss_locator.core.filters.filter_type import FilterType
 from swiss_locator.core.filters.swiss_locator_filter_stac import SwissLocatorFilterSTAC
 from swiss_locator.core.settings import Settings
+from swiss_locator.gui import config_dialog
 from swiss_locator.gui.config_dialog import ConfigDialog
 from swiss_locator.gui.welcome_dialog import (
     WELCOME_DIALOG_VERSION,
@@ -150,6 +153,23 @@ class TestConfigDialog(SettingsTestCase):
         dialog.local_catalogs.set_catalog_ids([VIAGEO, BASEL])
         dialog.accept()
         self.assertEqual(self.settings.stac_local_catalogs.value(), [VIAGEO, BASEL])
+
+    def test_stac_files_per_result(self):
+        """The spin box edits the setting of the STAC filter, even with a filter
+        type after it"""
+        setting = self.settings.filters[FilterType.STAC.value]["limit_files_per_result"]
+        self.addCleanup(setting.remove)
+        setting.setValue(7)
+        later = Enum(
+            "FilterType", [(f.name, f.value) for f in FilterType] + [("Later", "later")]
+        )
+        with mock.patch.object(config_dialog, "FilterType", later):
+            dialog = ConfigDialog()
+        spin_box = dialog.findChild(QSpinBox, "stac_limit_files_per_result")
+        self.assertEqual(spin_box.value(), 7)
+        spin_box.setValue(9)
+        dialog.accept()
+        self.assertEqual(setting.value(), 9)
 
 
 @mock.patch.object(SwissLocatorFilterSTAC, "fetch_stac_collections")
