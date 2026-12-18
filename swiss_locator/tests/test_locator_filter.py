@@ -446,6 +446,27 @@ class TestLocatorFilterSTAC(unittest.TestCase):
         _filter.virtual_raster_failed(mock.Mock())
         _filter.streamed_files_added(collection, None)
 
+    def test_layers_added_after_the_filter(self):
+        """The layers asked for reach the project even with the filter
+        deleted meanwhile: only its messages are left out"""
+        _filter = self._make_geodienste_filter()
+        collection = STACResult("wildruhezonen", "Wildruhezonen", "", "", "", "")
+        sip.delete(_filter)
+        task = mock.Mock()
+        streamed, downloaded, files = mock.Mock(), mock.Mock(), mock.Mock()
+        with mock.patch.object(
+            swiss_locator_filter_stac.QgsProject, "instance"
+        ) as project:
+            _filter.virtual_raster_created(task)
+            _filter.streamed_files_added(collection, [streamed])
+            _filter.qgis_layer_created(collection, [downloaded])
+            _filter.files_added_to_qgis([mock.Mock()], [files])
+        project.return_value.addMapLayer.assert_called_once_with(task.layer)
+        self.assertEqual(
+            project.return_value.addMapLayers.call_args_list,
+            [mock.call([streamed]), mock.call([downloaded]), mock.call([files])],
+        )
+
     @staticmethod
     def _geodienste_items(count: int) -> list[dict]:
         """Items as geodienste.ch publishes them: a canton each, every format

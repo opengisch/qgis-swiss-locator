@@ -178,7 +178,8 @@ def most_recent_per_place(files: list[SgdAsset]) -> list[SgdAsset]:
 def unless_deleted(slot):
     """For the slots called through a lambda once a task ends: PyQt does not
     disconnect a lambda when the filter is deleted, e.g. its catalog unchecked
-    in the settings meanwhile, which would raise."""
+    in the settings meanwhile, which would raise. Those that add layers check
+    for themselves, once the layers asked for are added."""
 
     @functools.wraps(slot)
     def wrapper(self, *args, **kwargs):
@@ -636,12 +637,13 @@ class SwissLocatorFilterSTAC(SwissLocatorFilter):
                 ),
             )
 
-    @unless_deleted
     def files_added_to_qgis(
         self, files: list[SgdAsset], layers: list[QgsMapLayer] | None, exception=None
     ):
         if layers:
             QgsProject.instance().addMapLayers(layers)
+        if sip.isdeleted(self):
+            return
         msg = self.tr("Downloaded {} files to {}").format(
             len(files), os.path.dirname(files[0].path)
         )
@@ -853,10 +855,11 @@ class SwissLocatorFilterSTAC(SwissLocatorFilter):
             return ""
         return QgsFileUtils.ensureFileNameHasExtension(path, ["vrt"])
 
-    @unless_deleted
     def virtual_raster_created(self, task: VirtualRasterTask):
         self.running_tasks.discard(task)
         QgsProject.instance().addMapLayer(task.layer)
+        if sip.isdeleted(self):
+            return
         count = len(task.hrefs) - len(task.failed)
         msg = self.tr("Streaming {} files as a single layer: {}").format(
             count, task.layer.name()
@@ -883,7 +886,6 @@ class SwissLocatorFilterSTAC(SwissLocatorFilter):
             self.displayName(), msg, Qgis.MessageLevel.Warning, None
         )
 
-    @unless_deleted
     def streamed_files_added(
         self,
         collection: STACResult,
@@ -892,6 +894,9 @@ class SwissLocatorFilterSTAC(SwissLocatorFilter):
     ):
         if layers:
             QgsProject.instance().addMapLayers(layers)
+        if sip.isdeleted(self):
+            return
+        if layers:
             msg = self.tr("Streaming {} files of {}").format(
                 len(layers), collection.collection_name
             )
@@ -920,7 +925,6 @@ class SwissLocatorFilterSTAC(SwissLocatorFilter):
             ),
         )
 
-    @unless_deleted
     def qgis_layer_created(
         self,
         asset: STACResult,
@@ -928,11 +932,14 @@ class SwissLocatorFilterSTAC(SwissLocatorFilter):
         alreadyAdded: int = 0,
         exception=None,
     ):
-        msg = ""
-        level = Qgis.MessageLevel.Info
         if layers:
             # A zip file can contain several point clouds
             QgsProject.instance().addMapLayers(layers)
+        if sip.isdeleted(self):
+            return
+        msg = ""
+        level = Qgis.MessageLevel.Info
+        if layers:
             msg = self.tr("Added file {} to QGIS").format(
                 ", ".join(layer.name() for layer in layers)
             )
