@@ -1,4 +1,5 @@
 import unittest
+from datetime import datetime
 
 from qgis.core import QgsStacAsset, QgsBox3D
 
@@ -82,6 +83,34 @@ class TestFileObject(unittest.TestCase):
         file_obj = self.createAsset("test_file", "image", "http://example.com")
         self.assertRaises(ValueError, file_obj.setTimestamp, "20-12-12T00:00")
         self.assertEqual(file_obj.timestampStr, "")
+
+    def test_timestamp_forms(self):
+        """Also the forms that datetime.fromisoformat refuses before Python
+        3.11, all naive in UTC so that they compare"""
+        file_obj = self.createAsset("test_file", "image", "http://example.com")
+        noon = datetime(2023, 7, 16, 12, 34, 56)
+        for iso, expected in (
+            ("2023-07-16T12:34:56Z", noon),
+            ("2023-07-16t12:34:56z", noon),
+            ("2023-07-16 12:34:56", noon),
+            ("2023-07-16T12:34:56.12Z", noon.replace(microsecond=120000)),
+            ("2023-07-16T12:34:56.123456789Z", noon.replace(microsecond=123456)),
+            ("2023-07-16T12:34:56+00:00", noon),
+            ("2023-07-16T12:34:56+0000", noon),
+            ("2023-07-16T14:34:56+02:00", noon),
+            ("2023-07-16T10:34:56-0200", noon),
+            ("2023-07-16", datetime(2023, 7, 16)),
+        ):
+            with self.subTest(iso):
+                file_obj.setTimestamp(iso)
+                self.assertEqual(file_obj.timestamp, expected)
+                self.assertIsNone(file_obj.timestamp.tzinfo)
+
+    def test_timestamp_date_as_written(self):
+        file_obj = self.createAsset("test_file", "image", "http://example.com")
+        file_obj.setTimestamp("2023-07-16T00:30:00+02:00")
+        self.assertEqual(file_obj.timestampStr, "2023-07-16")
+        self.assertEqual(file_obj.timestamp, datetime(2023, 7, 15, 22, 30))
 
     def test_filetype_fits_filter(self):
         file_obj = self.createAsset("test_file", "image", "http://example.com")

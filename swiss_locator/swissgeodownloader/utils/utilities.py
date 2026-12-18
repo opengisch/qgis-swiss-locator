@@ -19,7 +19,8 @@
  ***************************************************************************/
 """
 
-from datetime import datetime
+import re
+from datetime import datetime, timezone
 
 from qgis.PyQt.QtCore import QCoreApplication
 from qgis.core import Qgis, QgsMessageLog
@@ -27,6 +28,15 @@ from qgis.core import Qgis, QgsMessageLog
 from swiss_locator.swissgeodownloader import DEBUG
 
 MESSAGE_CATEGORY = "Swiss Geo Downloader"
+
+# A date and time of RFC 3339, as STAC gives them, in the parts that
+# datetime.fromisoformat refuses before Python 3.11: a fraction of a second of
+# other than 3 or 6 digits, Z, an offset without colon
+ISO_DATETIME = re.compile(
+    r"(?P<date>\d{4}-\d\d-\d\d)"
+    r"(?:[Tt ](?P<time>\d\d:\d\d(?::\d\d)?)(?:[.,](?P<fraction>\d+))?"
+    r"(?P<offset>[Zz]|[+-]\d\d:?\d\d)?)?"
+)
 
 
 def translate(context, message):
@@ -67,15 +77,39 @@ def filesizeFormatter(num, suffix="B"):
     return f"{num:.1f} Yi{suffix}"
 
 
+def parseIsoDatetime(isoString: str) -> datetime:
+    """Parse an ISO 8601 date and time as datetime.fromisoformat does from
+    Python 3.11 on, also on Python 3.10. Raises ValueError.
+
+    Once the plugin requires Python 3.11, drop it and ISO_DATETIME for
+    datetime.fromisoformat."""
+    match = ISO_DATETIME.fullmatch(isoString.strip())
+    if not match:
+        return datetime.fromisoformat(isoString)
+    normalized = match["date"]
+    if match["time"]:
+        normalized += f"T{match['time']}"
+    if match["fraction"]:
+        normalized += f".{match['fraction'][:6]:0<6}"
+    offset = match["offset"]
+    if offset:
+        if offset in ("Z", "z"):
+            offset = "+00:00"
+        elif ":" not in offset:
+            offset = f"{offset[:3]}:{offset[3:]}"
+        normalized += offset
+    return datetime.fromisoformat(normalized)
+
+
 def getDateFromIsoString(isoString, formatted=True):
-    """Translate ISO date string to date or swiss date format"""
-    if isoString[-1] == "Z":
-        isoString = isoString[:-1]
-    dt = datetime.fromisoformat(isoString)
+    """Translate an ISO date string to the date as written, or to a naive
+    datetime in UTC: with an offset or without, the datetimes compare."""
+    dt = parseIsoDatetime(isoString)
     if formatted:
         return dt.strftime("%Y-%m-%d")
-    else:
-        return dt
+    if dt.tzinfo:
+        dt = dt.astimezone(timezone.utc).replace(tzinfo=None)
+    return dt
 
 
 def log(msg, level=Qgis.MessageLevel.Info, debugMsg=False):

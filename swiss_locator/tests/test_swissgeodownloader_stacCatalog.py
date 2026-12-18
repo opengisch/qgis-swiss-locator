@@ -1,4 +1,6 @@
+import itertools
 import unittest
+from datetime import datetime
 from unittest import mock
 
 from qgis.core import (
@@ -17,6 +19,8 @@ from swiss_locator.swissgeodownloader.api.catalogs import (
     ApiViageo,
 )
 from swiss_locator.swissgeodownloader.api.response_objects import SgdStacCollection
+from swiss_locator.swissgeodownloader.api.stac_catalog import ApiStacCatalog
+from swiss_locator.swissgeodownloader.utils.filter_utils import currentFileByBbox
 
 start_app()
 
@@ -81,6 +85,29 @@ def geodiensteCanton(canton: str, transfers: int = 1) -> QgsStacItem:
         {
             key: QgsStacAsset(f"{url}/{path}", "", "", mediaType, ["data"])
             for key, (path, mediaType) in assets.items()
+        }
+    )
+    return item
+
+
+def bildungsstand(name: str, properties: dict) -> QgsStacItem:
+    """A table of the education level of the BFS on data.geo.admin.ch: of all
+    Switzerland, for a year or, with datetime null, for a period"""
+    item = QgsStacItem(
+        name,
+        "1.0.0",
+        QgsGeometry(),
+        properties,
+        [],
+        {},
+        QgsBox3D(5.96, 45.82, None, 10.49, 47.81, None),
+    )
+    href = f"https://data.geo.admin.ch/ch.bfs.bildungsstand/{name}/{name}_2056.gpkg"
+    item.setAssets(
+        {
+            f"{name}_2056.gpkg": QgsStacAsset(
+                href, "", "", "application/geopackage+sqlite3", []
+            )
         }
     )
     return item
@@ -180,6 +207,52 @@ class TestProcessItems(unittest.TestCase):
                 "wildruhezonen_v2_1_BS_fpds2_cf8ad612.xtf",
             ],
         )
+
+    def test_period_when_datetime_is_null(self):
+        """The table of all years has a period, the ones of each year a date"""
+        result = ApiStacCatalog()._processItems(
+            [
+                bildungsstand(
+                    "bildungsstand",
+                    {
+                        "datetime": None,
+                        "start_datetime": "1990-12-31T00:00:00Z",
+                        "end_datetime": "2023-12-31T00:00:00Z",
+                    },
+                ),
+                bildungsstand(
+                    "bildungsstand_1990", {"datetime": "1990-12-31T00:00:00Z"}
+                ),
+            ],
+            FakeTask(),
+            "ch.bfs.bildungsstand",
+        )
+        self.assertEqual(
+            [f.timestampStr for f in result["files"]],
+            ["1990-12-31 / 2023-12-31", "1990-12-31"],
+        )
+
+    def test_files_without_valid_timestamp_are_the_oldest(self):
+        items = [
+            bildungsstand("bildungsstand_2000", {"datetime": "2000-12-31T00:00:00Z"}),
+            bildungsstand("bildungsstand_x", {"datetime": "not a date"}),
+            bildungsstand("bildungsstand_y", {}),
+            bildungsstand("bildungsstand_1990", {"datetime": "1990-12-31T00:00:00Z"}),
+        ]
+        files = ApiStacCatalog()._processItems(
+            items, FakeTask(), "ch.bfs.bildungsstand"
+        )["files"]
+        self.assertEqual(
+            [f.timestamp for f in files],
+            [datetime(2000, 12, 31), None, None, datetime(1990, 12, 31)],
+        )
+        for order in itertools.permutations(files):
+            with self.subTest([f.id for f in order]):
+                current = currentFileByBbox(list(order))
+                self.assertEqual(
+                    [f.id for files in current.values() for f in files.values()],
+                    ["bildungsstand_2000_2056.gpkg"],
+                )
 
 
 def rawTilePage(collection: str, number: int, nextUrl: str | None) -> dict:
