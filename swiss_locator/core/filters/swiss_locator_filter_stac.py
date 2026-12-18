@@ -1,4 +1,5 @@
 import contextlib
+import functools
 import json
 import os
 import time
@@ -172,6 +173,20 @@ def most_recent_per_place(files: list[SgdAsset]) -> list[SgdAsset]:
         latest[key] = [*(kept or []), file]
     keep = {id(file) for kept in latest.values() for file in kept}
     return [file for file in files if id(file) in keep]
+
+
+def unless_deleted(slot):
+    """For the slots called through a lambda once a task ends: PyQt does not
+    disconnect a lambda when the filter is deleted, e.g. its catalog unchecked
+    in the settings meanwhile, which would raise."""
+
+    @functools.wraps(slot)
+    def wrapper(self, *args, **kwargs):
+        if sip.isdeleted(self):
+            return None
+        return slot(self, *args, **kwargs)
+
+    return wrapper
 
 
 class CatalogState:
@@ -595,7 +610,9 @@ class SwissLocatorFilterSTAC(SwissLocatorFilter):
     def download_files(self, files: list, folder: str, title: str):
         """In the main thread, without blocking it, the progress in the
         message bar, then add them to the project"""
-        downloads = FileDownloads(files, folder, self)
+        # Of the main window: the filter can be deleted meanwhile, its
+        #  slot then disconnected, and the progress has to end in any case
+        downloads = FileDownloads(files, folder, self.iface.mainWindow())
         downloads.finished.connect(self.files_downloaded)
         DownloadProgress(downloads, self.iface.messageBar(), title)
         downloads.start()
@@ -619,6 +636,7 @@ class SwissLocatorFilterSTAC(SwissLocatorFilter):
                 ),
             )
 
+    @unless_deleted
     def files_added_to_qgis(
         self, files: list[SgdAsset], layers: list[QgsMapLayer] | None, exception=None
     ):
@@ -681,6 +699,7 @@ class SwissLocatorFilterSTAC(SwissLocatorFilter):
         task.taskTerminated.connect(lambda: self.running_tasks.discard(task))
         QgsApplication.taskManager().addTask(task)
 
+    @unless_deleted
     def files_in_extent_received(
         self,
         task: QgsTask,
@@ -834,6 +853,7 @@ class SwissLocatorFilterSTAC(SwissLocatorFilter):
             return ""
         return QgsFileUtils.ensureFileNameHasExtension(path, ["vrt"])
 
+    @unless_deleted
     def virtual_raster_created(self, task: VirtualRasterTask):
         self.running_tasks.discard(task)
         QgsProject.instance().addMapLayer(task.layer)
@@ -850,6 +870,7 @@ class SwissLocatorFilterSTAC(SwissLocatorFilter):
         self.info(msg, level)
         self.message_emitted.emit(self.displayName(), msg, level, None)
 
+    @unless_deleted
     def virtual_raster_failed(self, task: VirtualRasterTask):
         self.running_tasks.discard(task)
         if task.isCanceled():
@@ -862,6 +883,7 @@ class SwissLocatorFilterSTAC(SwissLocatorFilter):
             self.displayName(), msg, Qgis.MessageLevel.Warning, None
         )
 
+    @unless_deleted
     def streamed_files_added(
         self,
         collection: STACResult,
@@ -898,6 +920,7 @@ class SwissLocatorFilterSTAC(SwissLocatorFilter):
             ),
         )
 
+    @unless_deleted
     def qgis_layer_created(
         self,
         asset: STACResult,

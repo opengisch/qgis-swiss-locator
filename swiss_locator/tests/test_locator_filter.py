@@ -27,6 +27,7 @@ import time
 from unittest import mock
 
 from qgis._core import QgsStacExtent
+from qgis.PyQt import sip
 from qgis.PyQt.QtCore import QUrl, QUrlQuery
 from qgis.PyQt.QtNetwork import QNetworkRequest
 from qgis.core import (
@@ -420,7 +421,9 @@ class TestLocatorFilterSTAC(unittest.TestCase):
             ) as progress,
         ):
             _filter.download_asset(asset)
-        downloads.assert_called_once_with([asset], "/data/x", _filter)
+        downloads.assert_called_once_with(
+            [asset], "/data/x", _filter.iface.mainWindow()
+        )
         downloads.return_value.start.assert_called_once_with()
         self.assertEqual(progress.call_args[0][2], "Wildruhezonen")
 
@@ -430,6 +433,18 @@ class TestLocatorFilterSTAC(unittest.TestCase):
             _filter.files_downloaded([asset], ["other.zip"], False)
         add.assert_called_once_with(asset)
         self.assertEqual(messages, ["Unable to download file other.zip"])
+
+    def test_task_ending_after_the_filter(self):
+        """A catalog unchecked in the settings meanwhile deletes its filter:
+        the tasks of its right-click menu end without raising"""
+        _filter = self._make_geodienste_filter()
+        collection = STACResult("wildruhezonen", "Wildruhezonen", "", "", "", "")
+        sip.delete(_filter)
+        _filter.files_in_extent_received(
+            mock.Mock(output={"files": []}), collection, ["GeoPackage", "", ""]
+        )
+        _filter.virtual_raster_failed(mock.Mock())
+        _filter.streamed_files_added(collection, None)
 
     @staticmethod
     def _geodienste_items(count: int) -> list[dict]:
