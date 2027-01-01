@@ -14,7 +14,7 @@ repos:
 
  # Python 3.10 is the one of QGIS on Ubuntu 22.04 (#213)
  - repo: https://github.com/netromdk/vermin
-   rev: v1.9.2
+   rev: v1.9.3
    hooks:
    - id: vermin
      files: ^swiss_locator/
